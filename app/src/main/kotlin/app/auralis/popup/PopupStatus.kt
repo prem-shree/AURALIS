@@ -7,9 +7,18 @@ package app.auralis.popup
 import androidx.annotation.StringRes
 import app.auralis.R
 import app.auralis.designsystem.component.Tone
+import app.auralis.device.encounter.EncounterCause
 import app.auralis.device.link.LinkState
 import app.auralis.engine.AccessoryState
 import app.auralis.engine.ConnectAttempt
+
+/** Says how the app came to know. An opened lid is only claimed when a bud reported it. */
+@StringRes
+fun occasion(cause: EncounterCause?, isVerified: Boolean): Int = when (cause) {
+    EncounterCause.LID_OPENED -> if (isVerified) R.string.popup_case_opened else R.string.popup_case_opened_unverified
+    EncounterCause.CONNECTED -> R.string.popup_noticed_by_connection
+    null -> R.string.popup_on_request
+}
 
 /** The connection as somebody sees it who has just opened the case: is the sound here or not? */
 enum class PopupStatus(@StringRes val text: Int, val tone: Tone, val isWorking: Boolean = false) {

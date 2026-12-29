@@ -11,7 +11,6 @@ import android.content.Intent
 import android.os.Build
 import app.auralis.bluetooth.scan.CaseScan
 import app.auralis.graph
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Android delivers here what its scan for opened cases has found, starting the app if necessary. */
@@ -20,12 +19,11 @@ class CaseScanReceiver : BroadcastReceiver() {
         val graph = context.graph
         val broadcasts = CaseScan.read(intent, graph.clock, graph.log)
         if (broadcasts.isEmpty()) return
+        // Android delivers the next match only after this one is finished, so nothing may linger here.
         val pending = goAsync()
         graph.scope.launch {
             try {
                 graph.engine.onBackgroundBroadcasts(broadcasts)
-                // The process may be frozen as soon as this ends, and the popup has yet to open.
-                delay(FINISH_MILLIS)
             } finally {
                 pending.finish()
             }
@@ -33,8 +31,6 @@ class CaseScanReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        private const val FINISH_MILLIS = 1_000L
-
         /** Mutable, because Android adds the results to it. It can only reach this receiver. */
         fun pendingIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
             context,

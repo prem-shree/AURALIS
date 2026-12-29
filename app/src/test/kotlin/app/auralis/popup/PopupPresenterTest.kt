@@ -5,6 +5,7 @@
 package app.auralis.popup
 
 import android.app.KeyguardManager
+import android.app.Notification
 import android.app.NotificationManager
 import android.companion.CompanionDeviceManager
 import android.content.Intent
@@ -113,6 +114,7 @@ class PopupPresenterTest {
         val notification = caseNotification()!!
         assertEquals("Test AirPods", shadowOf(notification).contentTitle)
         assertEquals("L 90 %  ·  R 80 %  ·  Case 60 %", shadowOf(notification).contentText)
+        assertEquals("as careful as the popup", "A case of this model opened nearby", notification.extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
         assertNotNull("tapping it opens the popup", notification.contentIntent)
     }
 

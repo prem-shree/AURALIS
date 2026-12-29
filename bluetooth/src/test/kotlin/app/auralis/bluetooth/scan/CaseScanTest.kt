@@ -13,6 +13,7 @@ import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
 import android.content.Intent
+import android.os.SystemClock
 import androidx.core.content.getSystemService
 import androidx.test.core.app.ApplicationProvider
 import app.auralis.bluetooth.BluetoothAccess
@@ -30,8 +31,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 class CaseScanTest {
@@ -51,10 +54,11 @@ class CaseScanTest {
         byteArrayOf(0x07, 25, 0x01, model.toByte(), (model shr 8).toByte(), status.toByte(), 0x98.toByte(), 0x36, lid.toByte(), 0, 0) + ByteArray(16)
 
     /** Packs manufacturer data the way it arrives over the air, and has Android itself unpack it. */
-    private fun result(data: ByteArray, company: Int = ProximityAdvert.COMPANY_ID): ScanResult {
+    private fun result(data: ByteArray, company: Int = ProximityAdvert.COMPANY_ID, ageMillis: Long = 0): ScanResult {
         val raw = byteArrayOf((data.size + 3).toByte(), 0xFF.toByte(), company.toByte(), (company shr 8).toByte()) + data
         val record: ScanRecord = ReflectionHelpers.callStaticMethod(ScanRecord::class.java, "parseFromBytes", ClassParameter.from(ByteArray::class.java, raw))
-        return ScanResult(adapter.getRemoteDevice("5A:00:00:00:00:01"), 0, 0, 0, 0, 0, -48, 0, record, 0)
+        val heardAt = SystemClock.elapsedRealtimeNanos() - ageMillis * 1_000_000
+        return ScanResult(adapter.getRemoteDevice("5A:00:00:00:00:01"), 0, 0, 0, 0, 0, -48, 0, record, heardAt)
     }
 
     private fun matches(result: ScanResult, modelId: Int? = AirPodsModel.AIRPODS_4_ANC.broadcastId) = CaseScan.filters(modelId).any { it.matches(result) }
@@ -105,6 +109,16 @@ class CaseScanTest {
     fun `Android 11 would need the location at all times, so there it stays off`() {
         shadowOf(application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         assertFalse(scan.arm(null, onHit))
+    }
+
+    @Test
+    fun `old news is dropped, and recent news dated back`() {
+        // Seen on an emulator: matches queued up for minutes while the app was busy with earlier ones.
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(10))
+        val open = advert(status = 0x64, lid = 0x31)
+        fun hit(ageMillis: Long) = Intent().putParcelableArrayListExtra(BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT, arrayListOf(result(open, ageMillis = ageMillis)))
+        assertTrue(CaseScan.read(hit(ageMillis = 200_000), { 1_000_000 }, Journal.None).isEmpty())
+        assertEquals(998_500, CaseScan.read(hit(ageMillis = 1_500), { 1_000_000 }, Journal.None).single().at)
     }
 
     @Test

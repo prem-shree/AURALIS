@@ -96,12 +96,13 @@ class CasePopupActivity : ComponentActivity() {
         super.onStop()
         graph.screens.isPopupVisible = false
         // Listens a little longer, to notice when the case is shut right after the popup was dismissed.
+        // Not for long, though: Android freezes the app about ten seconds after its last window.
         graph.scope.launch {
             delay(LINGER_MILLIS)
             graph.engine.unwatch()
         }
         // Whoever turns to something else is done with it.
-        if (!isChangingConfigurations) finish()
+        if (!isChangingConfigurations && !isFinishing) finish()
     }
 
     private fun leaveFor(intent: Intent) {
@@ -134,7 +135,7 @@ class CasePopupActivity : ComponentActivity() {
         private const val EXTRA_CAUSE = "cause"
         private const val EXTRA_VERIFIED = "verified"
         private const val NONE = -1L
-        private const val LINGER_MILLIS = 15_000L
+        private const val LINGER_MILLIS = 3_000L
 
         fun intent(context: Context, encounter: Encounter): Intent = onRequest(context)
             .putExtra(EXTRA_ID, encounter.id)

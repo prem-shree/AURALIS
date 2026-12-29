@@ -100,10 +100,10 @@ class CasePopupActivityTest {
         assertFalse(screens.isPopupVisible)
         scenario.onActivity { assertTrue(it.isFinishing) }
         scenario.close()
-        advance(10_000)
+        advance(4_000)
         assertEquals("long enough to notice the lid being shut", 1, app.surroundings.activeScans)
-        advance(12_000)
-        assertEquals(0, app.surroundings.activeScans)
+        advance(5_000)
+        assertEquals("over before Android freezes the app", 0, app.surroundings.activeScans)
     }
 
     @Test

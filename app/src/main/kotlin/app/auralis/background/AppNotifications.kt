@@ -15,8 +15,8 @@ import androidx.core.content.getSystemService
 import app.auralis.R
 import app.auralis.device.automation.ModeCycle
 import app.auralis.device.encounter.Encounter
-import app.auralis.device.encounter.EncounterCause
 import app.auralis.popup.CasePopupActivity
+import app.auralis.popup.occasion
 import app.auralis.ui.MainActivity
 
 object AppNotifications {
@@ -81,7 +81,6 @@ object AppNotifications {
 
     /** Stands in for the popup where Android does not let the app open one. */
     fun announceCase(context: Context, glance: Glance, encounter: Encounter) {
-        val isLid = encounter.cause == EncounterCause.LID_OPENED
         val open = PendingIntent.getActivity(
             context,
             ID_CASE,
@@ -92,7 +91,7 @@ object AppNotifications {
             .setSmallIcon(R.drawable.ic_status)
             .setContentTitle(glance.name ?: context.getString(R.string.your_airpods))
             .setContentText(levels(context, glance).ifEmpty { context.getString(R.string.popup_no_battery) })
-            .setSubText(context.getString(if (isLid) R.string.popup_case_opened else R.string.popup_connected))
+            .setSubText(context.getString(occasion(encounter.cause, encounter.isVerified)))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setTimeoutAfter(CASE_MILLIS)

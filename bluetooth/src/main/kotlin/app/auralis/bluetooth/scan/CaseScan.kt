@@ -12,6 +12,7 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.core.content.IntentCompat
 import app.auralis.bluetooth.BluetoothAccess
@@ -28,7 +29,8 @@ import app.auralis.protocol.proximity.ProximityAdvert
  * open lid", which most phones check in the Bluetooth chip. Closed cases, other models and other
  * devices do not wake anything.
  *
- * It ends with a restart of the phone or of Bluetooth and has to be armed again then.
+ * Each match is delivered by itself, several per second while a case stays open, so the receiver has
+ * to be quick. The scan ends with a restart of the phone or of Bluetooth and has to be armed again.
  */
 class CaseScan(private val bluetooth: BluetoothAccess, private val journal: Journal) {
 
@@ -110,5 +112,14 @@ class CaseScan(private val bluetooth: BluetoothAccess, private val journal: Jour
     }
 }
 
-internal fun ScanResult.toBroadcast(clock: Clock): Broadcast? =
-    scanRecord?.getManufacturerSpecificData(ProximityAdvert.COMPANY_ID)?.let { Broadcast(device.address, rssi, it, clock.now()) }
+/**
+ * Null when it is not from Apple or old news. Android queues results for an app that is busy or
+ * frozen, and a lid that was open minutes ago must not be mistaken for one that is open now.
+ */
+internal fun ScanResult.toBroadcast(clock: Clock): Broadcast? {
+    val data = scanRecord?.getManufacturerSpecificData(ProximityAdvert.COMPANY_ID) ?: return null
+    val age = (SystemClock.elapsedRealtimeNanos() - timestampNanos) / 1_000_000
+    return if (age > MAXIMUM_AGE_MILLIS) null else Broadcast(device.address, rssi, data, clock.now() - age.coerceAtLeast(0))
+}
+
+private const val MAXIMUM_AGE_MILLIS = 4_000L

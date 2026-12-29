@@ -316,14 +316,6 @@ private fun Heading(name: String, status: PopupStatus, cause: EncounterCause?, i
     }
 }
 
-/** Says how the app came to know. An opened lid is only claimed when a bud reported it. */
-private fun occasion(cause: EncounterCause?, isVerified: Boolean): Int = when {
-    cause == EncounterCause.LID_OPENED && isVerified -> R.string.popup_case_opened
-    cause == EncounterCause.LID_OPENED -> R.string.popup_case_opened_unverified
-    cause == EncounterCause.CONNECTED -> R.string.popup_noticed_by_connection
-    else -> R.string.popup_on_request
-}
-
 @Composable
 private fun Stage(state: AccessoryState, status: PopupStatus, isCaseOpen: Boolean, hasArrived: Boolean, modifier: Modifier) {
     val mode = state.mode.target
