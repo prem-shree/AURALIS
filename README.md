@@ -2,9 +2,13 @@
 
 A companion app for AirPods on Android, built for the AirPods 4 with ANC. No account, no internet permission, no root required.
 
-| Case opened | Home | Noise control | Light theme |
+| Case opened | Connected, one bud out | Home | Noise control |
 | --- | --- | --- | --- |
-| ![Popup with an open case and three battery levels](docs/images/popup.webp) | ![Home](docs/images/home-dark.webp) | ![Noise control](docs/images/noise-dark.webp) | ![Light theme](docs/images/home-light.webp) |
+| ![Popup with an open case and three battery levels](docs/images/popup.webp) | ![Popup with one bud beside the case](docs/images/popup-connected.webp) | ![Home](docs/images/home-dark.webp) | ![Noise control](docs/images/noise-dark.webp) |
+
+| Swiping to the next section | Controls | Head gesture practice | Light theme |
+| --- | --- | --- | --- |
+| ![Two sections side by side, the bar's highlight between them](docs/images/swiping.webp) | ![Controls](docs/images/controls-dark.webp) | ![Head gesture practice](docs/images/practice.webp) | ![Light theme](docs/images/home-light.webp) |
 
 *Screens rendered with a simulated accessory.*
 
@@ -21,7 +25,8 @@ A companion app for AirPods on Android, built for the AirPods 4 with ANC. No acc
 ## Status
 
 Version 1.1.0. **Not yet tried with real AirPods.** Everything is covered by automated tests against a simulated accessory
-modelled on published captures, and the release starts on Android 15 and 17 in the emulator. [FEATURE_MATRIX.md](FEATURE_MATRIX.md) lists what that does and does not prove.
+modelled on published captures. The release starts on Android 15 and 17 in the emulator, where the popup was also triggered through a
+virtual radio. [FEATURE_MATRIX.md](FEATURE_MATRIX.md) lists what that does and does not prove.
 
 ## Will it work on my phone?
 

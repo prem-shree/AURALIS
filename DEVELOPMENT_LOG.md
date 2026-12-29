@@ -31,6 +31,8 @@ Goal: make the app feel finished. Haptics, a popup when the case is opened, swip
 | Review | Closing and opening the case within half a minute could have been swallowed |
 | Review | Putting the buds back into the open case would have opened the popup |
 | Review | A popup caused by the connection would have kept saying so after a bud reported the open lid |
+| Review | When the AirPods' connection started the app, the reason for the start was forgotten before the audio was ready, and the popup would not have come |
+| Review | AirPods Max have no lid, but the same bits in their broadcasts could have opened the popup |
 | Test | The notification was sent before the battery levels had arrived |
 | Test | The pager prepares the next section in advance, and its animation would have run unseen |
 | Screenshot | On a phone held sideways the popup's button was cut off |
@@ -42,20 +44,26 @@ Goal: make the app feel finished. Haptics, a popup when the case is opened, swip
 controller, driven with standard HCI commands, broadcast the bytes AirPods 4 (ANC) are documented to send. They went through Android's
 own Bluetooth stack, its scan filter and the system's rules for background starts, and nothing inside the app was replaced.
 
-| Check on Android 15 (software emulation) | Result |
-| --- | --- |
-| Case opened, Auralis on screen | popup |
-| Case opened, Auralis in the background, registered as companion app | popup over the launcher, 5 s |
-| Same, not registered | notification with the levels, 5 s |
-| Same, the app's process killed before | Android starts it for the scan result; notification |
-| Case left open for 40 s after the popup was closed | nothing further |
-| Shut and opened again | popup again |
-| Closing by cross, by dragging, by itself | works |
-| Update without opening the app | the scan is active again |
-| Swiping and dragging between sections, scrolling | works |
-| Haptics in Android's vibration log | recorded per touch; none with the app's switch off; "ignored for settings" with Android's touch feedback off |
+What the test systems needed: a finished setup written into the app's storage, because no AirPods can be paired there; the feature flag for
+companion devices, which these slim system images lack; and longer system timeouts, because everything ran in software emulation, where
+starting an app takes half a minute.
 
-Automated: @@TESTS@@
+| Check | Android 15 | Android 17 |
+| --- | --- | --- |
+| Case opened, Auralis in the background, registered as companion app | popup over the launcher after 5 s | same, 6 s |
+| Same, not registered | notification with the levels after 5 s | not tried |
+| Same, the app's process killed before | Android starts it for the scan result; notification | not tried |
+| Case opened, Auralis on screen | popup | not tried |
+| Case left open for 40 s after the popup was closed | nothing further | not tried |
+| Case shut while the popup is open | not tried | popup closes |
+| Shut and opened again | notification again | popup again after 4 s |
+| Closing the popup by cross, by dragging, by waiting | works | not tried |
+| Release 1.1.0 over 1.0.0 | installs and starts | installs and starts |
+| Update without opening the app | the scan is active again | not tried |
+| Swiping, dragging and scrolling between sections | works | not tried |
+| Haptics in Android's vibration log | one effect per touch; none with the app's switch off; "ignored for settings" with Android's touch feedback off | not tried |
+
+Automated: 346 tests, 92 of them new, none failed. Another 19 only draw pictures on demand.
 
 Not covered: verification of the case by key in the emulator (tested on a PC only), and everything in [TODO.md](TODO.md).
 
