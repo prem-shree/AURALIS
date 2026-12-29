@@ -4,6 +4,9 @@
  */
 package app.auralis.ui.common
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -18,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -28,6 +32,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -58,6 +63,7 @@ val LocalClock = staticCompositionLocalOf { Clock.System }
 val LocalContentInsets = compositionLocalOf { PaddingValues() }
 
 /** One section: a scrolling column that never gets uncomfortably wide. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Screen(
     title: String?,
@@ -65,16 +71,41 @@ fun Screen(
     onBack: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalContentInsets.current).testTag("screen"),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    val insets = LocalContentInsets.current
+    CompositionLocalProvider(LocalBringIntoViewSpec provides rememberVisibleArea(insets)) {
         Column(
-            Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(26.dp),
+            modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(insets).testTag("screen"),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (title != null) ScreenTitle(title, onBack)
-            content()
+            Column(
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(26.dp),
+            ) {
+                if (title != null) ScreenTitle(title, onBack)
+                content()
+            }
+        }
+    }
+}
+
+/** Keeps whatever receives focus clear of the floating bar, which covers part of the content. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun rememberVisibleArea(insets: PaddingValues): BringIntoViewSpec {
+    val density = LocalDensity.current
+    val top = with(density) { insets.calculateTopPadding().toPx() }
+    val bottom = with(density) { insets.calculateBottomPadding().toPx() }
+    return remember(top, bottom) {
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                val missingAbove = offset - top
+                val missingBelow = offset + size - (containerSize - bottom)
+                return when {
+                    missingAbove < 0f -> missingAbove
+                    missingBelow > 0f -> minOf(missingBelow, missingAbove)
+                    else -> 0f
+                }
+            }
         }
     }
 }

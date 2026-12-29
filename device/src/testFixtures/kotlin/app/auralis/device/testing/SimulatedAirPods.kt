@@ -20,6 +20,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -201,6 +203,21 @@ class SimulatedAirPods(private val scope: CoroutineScope) : AacpTransport {
 
     fun pushEqualizer(enabled: Boolean, low: Int, mid: Int, high: Int) =
         pushMessage(Opcode.EQUALIZER, intArrayOf(5, 0, 1, if (enabled) 2 else 1, low, mid, high))
+
+    /** One sensor sample, laid out like the captured ones. */
+    fun pushMotion(atMillis: Long, nodRate: Float, shakeRate: Float) {
+        val report = ByteBuffer.allocate(49).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put(3).putShort(0).putLong(atMillis * 1_000)
+            putShort(100).putShort(0).putShort(0)
+            // The shake axis is 0.78 x + 0.62 y.
+            putShort((shakeRate / 0.78f * 512).toInt().toShort()).putShort(0).putShort((nodRate * 512).toInt().toShort())
+        }.array()
+        val body = ByteArray(9) + report
+        val record = byteArrayOf(0x08, 16, 0x1A, body.size.toByte()) + body
+        val envelope = byteArrayOf(0x08, 1, 0x3A, record.size.toByte()) + record
+        val message = byteArrayOf(0, 0, 0x10, 0, envelope.size.toByte(), 0) + envelope
+        push(AacpPacket.encodeMessage(Opcode.SENSOR_BUS.code, message))
+    }
 
     fun silenceKeys() {
         answersKeys = false

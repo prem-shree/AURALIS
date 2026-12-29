@@ -204,7 +204,8 @@ private fun CaseImage(state: AccessoryState) {
     HardwareImage(
         hardware = if (state.lid == LidState.OPEN) Hardware.CASE_OPEN else Hardware.CASE_CLOSED,
         description = if (state.wear == null) null else stringResource(R.string.wear_in_case),
-        modifier = Modifier.height(184.dp).alpha(if (isFaint) 0.55f else 1f),
+        modifier = Modifier.height(184.dp),
+        presence = if (isFaint) 0.5f else 1f,
     )
 }
 
@@ -230,7 +231,7 @@ private fun BudImage(hardware: Hardware, placement: Placement?) {
     val isWorn = placement == null || placement == Placement.IN_EAR
     val sink by animateDpAsState(if (isWorn) 0.dp else 14.dp, settle(), label = "sink")
     val strength by animateFloatAsState(if (isWorn) 1f else 0.4f, settle(), label = "strength")
-    HardwareImage(hardware, description = null, modifier = Modifier.height(196.dp).aspectRatio(hardware.aspectRatio).offset(y = sink).alpha(strength))
+    HardwareImage(hardware, description = null, modifier = Modifier.height(196.dp).aspectRatio(hardware.aspectRatio).offset(y = sink), presence = strength)
 }
 
 /** The one thing that needs attention, with the button that helps. */

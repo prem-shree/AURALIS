@@ -136,7 +136,7 @@ private fun ConnectionPanel(ui: UiState, statistics: SessionStatistics?, actions
     Panel(title = stringResource(R.string.diag_connection)) {
         ValueRow(stringResource(R.string.diag_audio), stringResource(if (state.isConnected) R.string.diag_audio_yes else R.string.diag_audio_no))
         RowDivider()
-        ValueRow(stringResource(R.string.diag_link), stringResource(summary.text))
+        ValueRow(stringResource(R.string.diag_link), value = null, description = stringResource(summary.text))
         failureOf(state.link)?.let { StatusLine(it, Tone.PROBLEM, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp)) }
         if (statistics != null) {
             RowDivider()

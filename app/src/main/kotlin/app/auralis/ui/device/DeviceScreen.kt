@@ -179,7 +179,7 @@ private fun ConnectionPanel(ui: UiState, actions: Actions) {
     val state = ui.accessory
     Panel(title = stringResource(R.string.connection_title)) {
         val summary = state.linkSummary
-        ValueRow(stringResource(R.string.diag_link), stringResource(summary.text), onClick = { actions.open(Route.DIAGNOSTICS) })
+        ValueRow(stringResource(R.string.diag_link), value = null, description = stringResource(summary.text), onClick = { actions.open(Route.DIAGNOSTICS) })
         if (state.isReady || state.link == LinkState.Paused) {
             RowDivider()
             SwitchRow(

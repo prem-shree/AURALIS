@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -38,8 +39,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.auralis.designsystem.theme.AuralisTheme
 import app.auralis.designsystem.theme.settle
@@ -68,8 +71,13 @@ fun <T> Dock(destinations: List<Destination<T>>, selected: T?, onSelect: (T) -> 
             val x by animateDpAsState(cell * index, settle(), label = "marker")
             Marker(Modifier.offset(x).width(cell).align(Alignment.TopStart))
         }
-        Row {
-            destinations.forEach { DestinationCell(it, it.value == selected, onSelect, Modifier.width(cell)) }
+        // Five labels share the width of the screen, so they cannot grow without limit. The section
+        // titles do, and screen readers read the labels in full.
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+            Row {
+                destinations.forEach { DestinationCell(it, it.value == selected, onSelect, Modifier.width(cell)) }
+            }
         }
     }
 }

@@ -7,11 +7,21 @@ package app.auralis.ui
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.auralis.TestApplication
 import app.auralis.data.AppSettings
 import app.auralis.data.ThemeChoice
+import app.auralis.device.link.Presence
+import app.auralis.device.session.LinkFailure
+import app.auralis.device.session.TransportException
+import app.auralis.device.testing.SimulatedAirPods
+import app.auralis.protocol.message.BatterySlot
+import app.auralis.protocol.message.ChargeState
+import app.auralis.protocol.message.Placement
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -19,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Renders the sections to files. Only runs on demand: `./gradlew :app:testDebugUnitTest -Pscreenshots`. */
@@ -34,6 +45,7 @@ class ScreenshotTest {
     fun onlyOnDemand() = assumeTrue(System.getProperty("auralis.screenshots") == "true")
 
     private fun shoot(name: String) {
+        compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         compose.mainClock.advanceTimeBy(1_500)
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
@@ -55,4 +67,74 @@ class ScreenshotTest {
 
     @Test
     fun light() = sections(ThemeChoice.LIGHT, "light")
+
+    private val isDark = AppSettings(theme = ThemeChoice.DARK)
+
+    @Test
+    fun setup() {
+        app.advance()
+        shoot("setup")
+    }
+
+    @Test
+    fun states() {
+        val airPods = app.connectAccessory(isDark)
+        compose.onNodeWithTag("modes").performScrollTo()
+        compose.onNode(hasText("Transparency") and hasClickAction()).performClick()
+        app.advance(200)
+        shoot("pending")
+        app.advance(2_000)
+        airPods.setBattery(
+            Triple(BatterySlot.LEFT, 12, ChargeState.DISCHARGING),
+            Triple(BatterySlot.RIGHT, 91, ChargeState.CHARGING),
+            Triple(BatterySlot.CASE, 34, ChargeState.DISCHARGING),
+        )
+        airPods.place(Placement.IN_EAR, Placement.IN_CASE)
+        app.advance(200)
+        compose.onNodeWithText("auralis").performScrollTo()
+        shoot("one-bud")
+        app.surroundings.presence.value = Presence.AWAY
+        app.advance(3_600_000)
+        shoot("away")
+    }
+
+    @Test
+    fun practice() {
+        val airPods = app.connectAccessory(isDark)
+        open("Controls")
+        compose.onNodeWithText("Press speed").performScrollTo()
+        compose.onNodeWithText("Try it out").performClick()
+        compose.waitForIdle()
+        app.advance(200)
+        val nod = SimulatedAirPods.swing(cycles = 3, peak = 2.4f)
+        nod.forEachIndexed { index, rate -> airPods.pushMotion(index * 40L, nodRate = rate, shakeRate = rate * 0.15f) }
+        app.advance(100)
+        shoot("practice")
+    }
+
+    @Test
+    fun blocked() {
+        app.connectAccessory(isDark) { opensWith = TransportException(LinkFailure.STACK_REJECTED, "read ret: -1") }
+        app.advance(60_000)
+        compose.waitForIdle()
+        app.advance(1_000)
+        shoot("blocked")
+        compose.onNodeWithText("Details").performScrollTo().performClick()
+        shoot("diagnostics")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h760dp-xhdpi", fontScale = 1.6f)
+    fun largeText() {
+        app.connectAccessory(isDark)
+        compose.onNodeWithTag("modes").performScrollTo()
+        shoot("large-text")
+    }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h700dp-xhdpi")
+    fun wide() {
+        app.connectAccessory(isDark)
+        shoot("wide")
+    }
 }
