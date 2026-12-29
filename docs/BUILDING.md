@@ -16,10 +16,22 @@
 | Tests | `./gradlew :protocol:test :device:test :bluetooth:testDebugUnitTest :app:testDebugUnitTest` |
 | Test on a connected phone or emulator, no AirPods needed | `./gradlew :bluetooth:connectedDebugAndroidTest` |
 | Lint | `./gradlew :app:lintDebug :bluetooth:lintDebug :designsystem:lintDebug` |
+| Opened case in an emulator, no AirPods needed | see below |
 | Pictures of all screens | `./gradlew :app:testDebugUnitTest -Pscreenshots --tests '*ScreenshotTest*'` |
 | Optional root module | `./gradlew :bridge:assembleRelease` |
 
 APKs appear in `app/build/outputs/apk/`. Add `--offline` once everything has been downloaded.
+
+## Trying the popup in an emulator
+
+The emulator's radio can be fed with the broadcasts of an AirPods case. They pass through Android's own Bluetooth stack.
+
+1. Start an emulator with Android 12 or later and install the debug APK.
+2. Run `python3 tools/emulator/virtual_case.py` with `adb` in the path and type `setup`.
+3. Leave the app, wait a few seconds and type `open`. The popup appears, or a notification if the system image does not support companion
+   devices. `shut` closes it again.
+
+This tests Android and Auralis. How real AirPods behave is a different question.
 
 ## Signing a release
 
@@ -40,6 +52,10 @@ keyPassword=...
 
 The variables `AURALIS_STORE_FILE`, `AURALIS_STORE_PASSWORD`, `AURALIS_KEY_ALIAS` and `AURALIS_KEY_PASSWORD` work too. Without
 a key, Gradle builds `app-release-unsigned.apk`, which Android will not install.
+
+The APKs in `releases/` carry the certificate with the SHA-256 digest
+`806c378ff8423f4f73edb7109e13c927aa85ece2729de6d65ec5efb47c67b082`. An update has to be signed with the same key;
+`apksigner verify --print-certs` shows the digest of an APK.
 
 ## Install
 
