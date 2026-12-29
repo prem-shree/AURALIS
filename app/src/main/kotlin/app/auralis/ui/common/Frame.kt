@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -43,11 +44,15 @@ import app.auralis.designsystem.component.RowNote
 import app.auralis.designsystem.component.SwitchRow
 import app.auralis.designsystem.icon.AuralisIcons
 import app.auralis.designsystem.theme.AuralisTheme
+import app.auralis.device.Clock
 import app.auralis.device.session.SettingState
 import app.auralis.device.session.target
 import app.auralis.engine.AccessoryState
 import app.auralis.protocol.setting.Setting
 import app.auralis.ui.Actions
+
+/** Time to compare readings with. The same clock that stamped them. */
+val LocalClock = staticCompositionLocalOf { Clock.System }
 
 /** Space the floating bar and the system bars take from the content. */
 val LocalContentInsets = compositionLocalOf { PaddingValues() }
@@ -58,7 +63,6 @@ fun Screen(
     title: String?,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    actions: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -69,24 +73,25 @@ fun Screen(
             Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(26.dp),
         ) {
-            if (title != null) ScreenTitle(title, onBack, actions)
+            if (title != null) ScreenTitle(title, onBack)
             content()
         }
     }
 }
 
 @Composable
-private fun ScreenTitle(title: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit) {
+private fun ScreenTitle(title: String, onBack: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) IconAction(AuralisIcons.Back, stringResource(R.string.back), onBack)
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) { actions() }
+        if (onBack != null) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconAction(AuralisIcons.Back, stringResource(R.string.back), onBack)
+            }
         }
         Text(
             title,
             style = AuralisTheme.type.headline,
             color = AuralisTheme.colors.content,
-            modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = if (onBack == null) 20.dp else 0.dp).semantics { heading() },
         )
     }
 }

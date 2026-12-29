@@ -79,6 +79,10 @@ android {
             all {
                 it.maxParallelForks = 2
                 it.maxHeapSize = "2g"
+                // Pictures of all sections for a look at the design: -Pscreenshots
+                val takesScreenshots = providers.gradleProperty("screenshots").isPresent
+                it.systemProperty("auralis.screenshots", takesScreenshots)
+                if (takesScreenshots) it.systemProperty("roborazzi.test.record", true)
             }
         }
     }

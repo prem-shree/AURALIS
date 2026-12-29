@@ -92,6 +92,7 @@ private fun <T> DestinationCell(destination: Destination<T>, isSelected: Boolean
     Column(
         modifier
             .heightIn(min = 68.dp)
+            .clip(RoundedCornerShape(26.dp))
             .selectable(isSelected, role = Role.Tab) { onSelect(destination.value) }
             .padding(top = 17.dp, bottom = 9.dp, start = 2.dp, end = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

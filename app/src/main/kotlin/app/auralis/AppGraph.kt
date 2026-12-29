@@ -17,6 +17,7 @@ import app.auralis.bluetooth.presence.PresenceMonitor
 import app.auralis.bluetooth.scan.ProximityScanner
 import app.auralis.data.AccessoryStore
 import app.auralis.data.KeystoreSealer
+import app.auralis.data.Sealer
 import app.auralis.data.SettingsStore
 import app.auralis.device.Clock
 import app.auralis.device.diagnostics.EventLog
@@ -42,9 +43,10 @@ import kotlinx.coroutines.SupervisorJob
 class AppGraph(
     context: Context,
     dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+    storage: CoroutineDispatcher = Dispatchers.IO,
     surroundings: Surroundings? = null,
-    sealer: app.auralis.data.Sealer = KeystoreSealer(),
-    clock: Clock = Clock.System,
+    sealer: Sealer = KeystoreSealer(),
+    val clock: Clock = Clock.System,
 ) {
     private val context = context.applicationContext
     val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -55,8 +57,11 @@ class AppGraph(
     val presenceMonitor = PresenceMonitor(this.context, bluetooth)
     val companion = CompanionLink(this.context, log)
 
-    val settings = SettingsStore(PreferenceDataStoreFactory.create { this.context.preferencesDataStoreFile("settings") })
-    val accessories = AccessoryStore(PreferenceDataStoreFactory.create { this.context.preferencesDataStoreFile("accessory") }, sealer)
+    private val storageScope = CoroutineScope(SupervisorJob() + storage)
+    val settings = SettingsStore(openStore("settings"))
+    val accessories = AccessoryStore(openStore("accessory"), sealer)
+
+    private fun openStore(name: String) = PreferenceDataStoreFactory.create(scope = storageScope) { context.preferencesDataStoreFile(name) }
 
     private val audio = checkNotNull(this.context.getSystemService<AudioManager>())
     val calls = PhoneCalls(this.context, audio, log)

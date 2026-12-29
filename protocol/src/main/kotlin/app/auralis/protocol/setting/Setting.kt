@@ -29,7 +29,8 @@ sealed class Setting<T : Any>(val label: String, val isReported: Boolean = true)
     /** Null when [message] is not about this setting or carries a value we do not understand. */
     internal abstract fun decode(message: AacpPacket.Message): T?
 
-    override fun toString(): String = label
+    // Final, because a data object would otherwise replace it with its own name.
+    final override fun toString(): String = label
 
     /** Settings that travel in a [Opcode.CONTROL] message: `id value1 value2 value3 value4`. */
     sealed class Control<T : Any>(

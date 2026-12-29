@@ -28,6 +28,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +39,8 @@ import androidx.core.content.getSystemService
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavHostController
 import app.auralis.R
 import app.auralis.data.AppSettings
@@ -45,12 +48,13 @@ import app.auralis.data.ThemeChoice
 import app.auralis.designsystem.theme.AuralisTheme
 import app.auralis.graph
 import app.auralis.protocol.setting.Setting
+import app.auralis.ui.common.LocalClock
 import app.auralis.ui.diagnostics.ReportAction
 import app.auralis.ui.setup.SetupScreen
 import java.io.IOException
 
 class MainActivity : ComponentActivity() {
-    private val model: MainViewModel by viewModels()
+    private val model: MainViewModel by viewModels { viewModelFactory { initializer { MainViewModel(application) } } }
 
     private var wasBluetoothDenied by mutableStateOf(false)
 
@@ -97,7 +101,9 @@ class MainActivity : ComponentActivity() {
                 model.refresh()
                 onPauseOrDispose {}
             }
-            AuralisTheme(isDark, ui.settings.usesWallpaperColors) { Content(ui) }
+            AuralisTheme(isDark, ui.settings.usesWallpaperColors) {
+                CompositionLocalProvider(LocalClock provides graph.clock) { Content(ui) }
+            }
         }
     }
 

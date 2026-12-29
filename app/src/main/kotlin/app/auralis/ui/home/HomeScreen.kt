@@ -89,6 +89,7 @@ import app.auralis.ui.Route
 import app.auralis.ui.SystemRequest
 import app.auralis.ui.UiState
 import app.auralis.ui.common.ConfirmationHaptics
+import app.auralis.ui.common.LocalClock
 import app.auralis.ui.common.Screen
 import app.auralis.ui.common.explanation
 import app.auralis.ui.common.freshness
@@ -331,9 +332,10 @@ private fun CenteredAction(text: String, icon: ImageVector, isBusy: Boolean = fa
 @Composable
 private fun BatteryPanel(state: AccessoryState) {
     // Ages in minutes, so once a minute is enough.
-    val now by produceState(System.currentTimeMillis(), state.battery) {
+    val clock = LocalClock.current
+    val now by produceState(clock.now(), state.battery) {
         while (true) {
-            value = System.currentTimeMillis()
+            value = clock.now()
             delay(30_000)
         }
     }

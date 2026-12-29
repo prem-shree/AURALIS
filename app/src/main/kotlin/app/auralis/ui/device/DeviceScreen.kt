@@ -8,12 +8,15 @@ import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -101,7 +104,7 @@ private fun IdentityPanel(state: AccessoryState, actions: Actions) {
         RowDivider()
         ValueRow(stringResource(R.string.device_model_number), information?.modelNumber ?: state.chosen?.modelNumber ?: unknown)
         RowDivider()
-        ValueRow(stringResource(R.string.device_firmware), state.firmware ?: unknown, description = stringResource(R.string.device_firmware_text))
+        ValueRow(stringResource(R.string.device_firmware), value = null, description = (state.firmware ?: unknown) + "\n" + stringResource(R.string.device_firmware_text))
         information?.pendingFirmware?.let {
             RowDivider()
             ValueRow(stringResource(R.string.device_firmware_pending), it)
@@ -133,38 +136,42 @@ private fun SerialRow(label: Int, serial: String?) {
     ValueRow(stringResource(label), if (isShown) serial else stringResource(R.string.device_serial_hidden), onClick = { isShown = !isShown })
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RenameDialog(current: String, onRename: (String) -> Unit, onClose: () -> Unit) {
+    BasicAlertDialog(onDismissRequest = onClose) {
+        Panel { RenameForm(current, onRename, onClose) }
+    }
+}
+
+@Composable
+internal fun RenameForm(current: String, onRename: (String) -> Unit, onClose: () -> Unit) {
     val colors = AuralisTheme.colors
     var draft by rememberSaveable { mutableStateOf(current) }
     val name = draft.trim()
     val isTooLong = name.encodeToByteArray().size > Commands.MAX_NAME_BYTES
     val canSave = name.isNotEmpty() && !isTooLong && name != current
-    AlertDialog(
-        onDismissRequest = onClose,
-        containerColor = colors.surface,
-        title = { Text(stringResource(R.string.rename_title), style = AuralisTheme.type.title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.rename_text), style = AuralisTheme.type.body, color = colors.contentMuted)
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    singleLine = true,
-                    isError = isTooLong,
-                    supportingText = if (isTooLong) ({ Text(stringResource(R.string.rename_too_long)) }) else null,
-                    textStyle = AuralisTheme.type.body,
-                    shape = AuralisTheme.insetShape,
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = colors.accent, cursorColor = colors.accentText),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (canSave) onRename(name) }),
-                    modifier = Modifier.fillMaxWidth().testTag("name"),
-                )
-            }
-        },
-        confirmButton = { AuralisButton(stringResource(R.string.action_save), { onRename(name) }, isEnabled = canSave) },
-        dismissButton = { AuralisButton(stringResource(R.string.action_cancel), onClose, kind = ButtonKind.SECONDARY) },
-    )
+    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(stringResource(R.string.rename_title), style = AuralisTheme.type.title, color = colors.content)
+        Text(stringResource(R.string.rename_text), style = AuralisTheme.type.body, color = colors.contentMuted)
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            singleLine = true,
+            isError = isTooLong,
+            supportingText = if (isTooLong) ({ Text(stringResource(R.string.rename_too_long)) }) else null,
+            textStyle = AuralisTheme.type.body,
+            shape = AuralisTheme.insetShape,
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = colors.accent, cursorColor = colors.accentText),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (canSave) onRename(name) }),
+            modifier = Modifier.fillMaxWidth().testTag("name"),
+        )
+        Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AuralisButton(stringResource(R.string.action_cancel), onClose, kind = ButtonKind.SECONDARY)
+            AuralisButton(stringResource(R.string.action_save), { onRename(name) }, isEnabled = canSave)
+        }
+    }
 }
 
 @Composable

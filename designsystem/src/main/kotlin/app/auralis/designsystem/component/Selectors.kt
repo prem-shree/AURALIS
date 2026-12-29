@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.auralis.designsystem.theme.AuralisTheme
 import app.auralis.designsystem.theme.LocalReducedMotion
 import app.auralis.designsystem.theme.settle
@@ -115,14 +116,14 @@ fun <T> GlyphSelector(
                                     onSelect(option.value)
                                 }
                                 .alpha(if (isEnabled) 1f else 0.45f)
-                                .padding(horizontal = 4.dp),
+                                .padding(horizontal = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
                         ) {
                             ModeGlyph(option.glyph, tint)
                             Text(
                                 option.label,
-                                style = AuralisTheme.type.caption,
+                                style = AuralisTheme.type.caption.copy(letterSpacing = 0.sp),
                                 color = if (isSelected) colors.content else colors.contentMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

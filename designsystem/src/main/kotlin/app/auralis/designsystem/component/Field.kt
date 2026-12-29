@@ -53,19 +53,19 @@ import kotlin.math.sin
 data class FieldPattern(val calm: Float, val swell: Float, val waves: Float, val speed: Float, val level: Float) {
     companion object {
         /** No connection: a faint grid. */
-        val Idle = FieldPattern(calm = 0f, swell = 0f, waves = 0f, speed = 0f, level = 0.16f)
+        val Idle = FieldPattern(calm = 0f, swell = 0f, waves = 0f, speed = 0f, level = 0.24f)
 
         /** Sound is neither blocked nor carried. */
-        val Off = FieldPattern(calm = 0.12f, swell = 0f, waves = 0f, speed = 0f, level = 0.36f)
+        val Off = FieldPattern(calm = 0.12f, swell = 0f, waves = 0f, speed = 0f, level = 0.5f)
 
         /** Waves arrive and die at the edge of a wide calm. */
-        val Cancellation = FieldPattern(calm = 0.6f, swell = 0f, waves = 0.75f, speed = 0.22f, level = 0.2f)
+        val Cancellation = FieldPattern(calm = 0.6f, swell = 0f, waves = 1f, speed = 0.22f, level = 0.3f)
 
         /** Waves run right through to the listener. */
-        val Transparency = FieldPattern(calm = 0f, swell = 0f, waves = 0.85f, speed = 0.36f, level = 0.24f)
+        val Transparency = FieldPattern(calm = 0f, swell = 0f, waves = 1f, speed = 0.36f, level = 0.3f)
 
         /** The calm grows and shrinks with the surroundings. */
-        val Adaptive = FieldPattern(calm = 0.38f, swell = 1f, waves = 0.7f, speed = 0.28f, level = 0.22f)
+        val Adaptive = FieldPattern(calm = 0.38f, swell = 1f, waves = 0.9f, speed = 0.28f, level = 0.3f)
     }
 }
 
@@ -145,7 +145,8 @@ private class FieldPlotter {
         this.height = height
         val spacing = 13.dp.value * density
         val extent = hypot(width, height) / 2
-        val reach = max(width, height) / 2
+        // Between half the width and half the height, so that wide fields keep their rings visible.
+        val reach = (width + height) / 4
         val xs = ArrayList<Float>()
         val ys = ArrayList<Float>()
         val radii = ArrayList<Float>()
@@ -186,8 +187,8 @@ private class FieldPlotter {
         colours = dot to wave
         paints.forEachIndexed { step, paint ->
             val strength = (step + 1f) / STEPS
-            val tint = lerp(dot, wave, ((strength - 0.35f) / 0.5f).coerceIn(0f, 1f))
-            paint.color = tint.copy(alpha = tint.alpha * (0.25f + 0.75f * strength)).toArgb()
+            val tint = lerp(dot, wave, ((strength - 0.3f) / 0.45f).coerceIn(0f, 1f))
+            paint.color = tint.copy(alpha = tint.alpha * (0.4f + 0.6f * strength)).toArgb()
         }
     }
 
@@ -201,7 +202,7 @@ private class FieldPlotter {
             val calm = pattern.calm + breath
             val gate = if (calm <= 0.001f) 1f else ((r - calm + 0.1f) / 0.2f).coerceIn(0f, 1f)
             if (gate == 0f) continue
-            val crest = (0.5f + 0.5f * sin(turn * (r * 2.1f + phase))).pow(5)
+            val crest = (0.5f + 0.5f * sin(turn * (r * 2.1f + phase))).pow(4)
             val strength = (pattern.level + pattern.waves * crest) * gate * fade[i]
             val step = (strength * STEPS).toInt() - 1
             if (step < 0) continue
