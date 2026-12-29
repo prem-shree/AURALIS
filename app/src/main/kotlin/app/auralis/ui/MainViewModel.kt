@@ -28,8 +28,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** What the app opens with. */
 enum class Start { LOADING, SETUP, MAIN }
@@ -65,12 +67,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             info = info,
             outlook = Compatibility.outlook(info, workedOnBuild),
             rivals = Compatibility.installedRivals(getApplication()),
+            isPermitted = graph.bluetooth.isPermitted,
             canScan = graph.bluetooth.canScan,
             canAnswerCalls = graph.calls.isPermitted,
             canNotify = getApplication<Application>().getSystemService<NotificationManager>()?.areNotificationsEnabled() == true,
             supportsCompanion = graph.companion.isSupported,
             isCompanion = address != null && graph.companion.isLinked(address),
         )
+    }
+
+    init {
+        // Being the companion app is a matter of the chosen accessory.
+        viewModelScope.launch {
+            engine.state.map { it.chosen?.address }.distinctUntilChanged().collect { facts.value = readFacts(workedOnBuild = null) }
+        }
     }
 
     /** Android does not announce granted permissions or new pairings to apps, so look after every return. */

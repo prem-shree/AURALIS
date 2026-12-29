@@ -75,7 +75,7 @@ fun SetupScreen(
 ) {
     var step by rememberSaveable { mutableStateOf(SetupStep.WELCOME) }
     BackHandler(step != SetupStep.WELCOME) { step = SetupStep.entries[step.ordinal - 1] }
-    val isPermitted = (ui.accessory.link as? LinkState.Idle)?.presence != Presence.NOT_PERMITTED && ui.phone.canScan
+    val isPermitted = ui.phone.isPermitted
     AnimatedContent(
         targetState = step,
         transitionSpec = {

@@ -72,7 +72,7 @@
     <string name="connect_not_reached_title">Your AirPods did not answer</string>
     <string name="connect_not_reached_text">Open the case next to your phone, or put a bud in, and try again. If they are playing for another device, disconnect them there first.</string>
     <string name="connect_not_allowed_title">Connect in Bluetooth settings</string>
-    <string name="connect_not_allowed_text">This version of Android does not let apps connect audio devices. Tap your AirPods in Bluetooth settings instead.</string>
+    <string name="connect_not_allowed_text">Android did not accept the request from Auralis. Tap your AirPods in Bluetooth settings instead.</string>
     <string name="blocked_title">This phone does not open the control channel</string>
     <string name="blocked_text">Music, calls and battery levels work. Listening modes and settings need a Bluetooth fix that this Android build does not seem to have.</string>
     <string name="blocked_text_timeout">Your AirPods did not answer on the control channel. Close other AirPods apps, take the AirPods out of the case and try again.</string>
@@ -309,6 +309,7 @@
     <string name="outlook_unlikely">Android %1$s normally cannot open the control channel without root. Battery levels and wearing detection work through broadcasts.</string>
     <string name="help_title">What you can try</string>
     <string name="help_permission">Allow Nearby devices for Auralis in Android\'s app settings.</string>
+    <string name="help_location">Turn location on. Android %1$s allows Bluetooth scanning only while it is. Without scanning there are no levels from broadcasts.</string>
     <string name="help_bluetooth">Turn Bluetooth on.</string>
     <string name="help_pair">Pair your AirPods in Bluetooth settings. Hold the front of the open case for a few seconds until the light flashes white.</string>
     <string name="help_away">Put a bud in or open the case next to the phone, then tap Connect.</string>

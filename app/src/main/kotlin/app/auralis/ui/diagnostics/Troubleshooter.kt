@@ -22,7 +22,12 @@ object Troubleshooter {
     private val xiaomi = setOf("xiaomi", "redmi", "poco")
     private val vendorsWithOwnSupport = setOf("oneplus", "oppo", "realme") + xiaomi
 
-    fun advise(ui: UiState): List<Advice> {
+    fun advise(ui: UiState): List<Advice> = buildList {
+        addAll(forLink(ui))
+        if (ui.phone.isPermitted && !ui.phone.canScan) add(Advice(R.string.help_location, ui.phone.info.release))
+    }
+
+    private fun forLink(ui: UiState): List<Advice> {
         val phone = ui.phone
         return when (val link = ui.accessory.link) {
             is LinkState.Idle -> when (link.presence) {

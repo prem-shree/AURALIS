@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name" translatable="false">Auralis Bridge</string>
+    <string name="description">Lets the Bluetooth system open the control channel of AirPods on phones without the official fix. Requires root and an Xposed framework.</string>
+</resources>

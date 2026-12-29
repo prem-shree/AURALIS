@@ -196,10 +196,11 @@ private fun ConnectionPanel(ui: UiState, actions: Actions) {
         val canConnect = (state.link as? LinkState.Idle)?.presence == Presence.AWAY
         if (state.isConnected || canConnect) {
             Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 18.dp)) {
-                if (state.isConnected) {
-                    AuralisButton(stringResource(R.string.action_disconnect), actions::disconnect, kind = ButtonKind.SECONDARY)
-                } else {
-                    AuralisButton(stringResource(R.string.action_connect), actions::connect)
+                when {
+                    !state.isConnected -> AuralisButton(stringResource(R.string.action_connect), actions::connect)
+                    ui.phone.canDisconnect -> AuralisButton(stringResource(R.string.action_disconnect), actions::disconnect, kind = ButtonKind.SECONDARY)
+                    // Apps cannot end the connection here, so lead to where the user can.
+                    else -> AuralisButton(stringResource(R.string.action_bluetooth_settings), { actions.ask(SystemRequest.BLUETOOTH_SETTINGS) }, kind = ButtonKind.SECONDARY)
                 }
             }
         }

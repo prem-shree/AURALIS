@@ -154,6 +154,29 @@ class L2capTransportTest {
     }
 
     @Test
+    fun `an unchecked exception from the system socket ends the stream, not the app`() = runBlocking {
+        val broken = object : ClassicSocket {
+            override fun connect() = Unit
+            override val input = object : InputStream() {
+                override fun read(): Int = throw NullPointerException("mSocketIS")
+                override fun read(buffer: ByteArray): Int = read()
+            }
+            override val output get() = throw NullPointerException("mSocketOS")
+            override fun close() = throw IllegalStateException("already closed")
+        }
+        val transport = L2capTransport(Journal.None) { listOf(SocketVariant("broken") { broken }) }
+        transport.open()
+        assertNull(withTimeout(1_000) { transport.receive() })
+        try {
+            transport.send(byteArrayOf(1))
+            fail("should have failed")
+        } catch (e: TransportException) {
+            assertEquals(LinkFailure.DROPPED, e.failure)
+        }
+        transport.close()
+    }
+
+    @Test
     fun `sending without a channel fails cleanly`() = runBlocking {
         try {
             transport(FakeSocket()).send(byteArrayOf(1))

@@ -50,11 +50,17 @@ data class PhoneFacts(
     val info: PhoneInfo,
     val outlook: Outlook,
     val rivals: List<Rival> = emptyList(),
+    /** Bluetooth access was granted. */
+    val isPermitted: Boolean = true,
+    /** Granted, and nothing else is in the way of scanning. */
     val canScan: Boolean = true,
     val canAnswerCalls: Boolean = false,
     val canNotify: Boolean = true,
     val supportsCompanion: Boolean = true,
     val isCompanion: Boolean = false,
-)
+) {
+    /** Android 17 lets companion apps end the connection. */
+    val canDisconnect: Boolean get() = info.sdk >= 37 && isCompanion
+}
 
 data class UiState(val accessory: AccessoryState, val settings: AppSettings, val phone: PhoneFacts)

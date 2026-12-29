@@ -35,37 +35,47 @@ class AudioConnector(
      * True when Android took the request. Whether the accessory answers is another matter and shows
      * in its presence a few seconds later.
      */
-    suspend fun connect(address: String): Boolean = request(address, "connect")
+    suspend fun connect(address: String): Boolean {
+        val device = usableDevice(address) ?: return false
+        return askAndroid(device, shouldConnect = true) || connectThroughMediaProfile(device)
+    }
 
-    suspend fun disconnect(address: String): Boolean = request(address, "disconnect")
+    /**
+     * Only possible where Android offers it. The older way ends music but leaves calls connected,
+     * which is worse than sending the user to the Bluetooth settings.
+     */
+    fun disconnect(address: String): Boolean {
+        val device = usableDevice(address) ?: return false
+        return askAndroid(device, shouldConnect = false)
+    }
 
+    private fun usableDevice(address: String): BluetoothDevice? =
+        if (bluetooth.canConnect && bluetooth.isEnabled) bluetooth.device(address) else null
+
+    /** Requires Android 17 and being registered as companion app. */
     @SuppressLint("MissingPermission") // guarded by canConnect
-    private suspend fun request(address: String, action: String): Boolean {
-        val device = bluetooth.device(address)
-        if (!bluetooth.canConnect || !bluetooth.isEnabled || device == null) return false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
-            val status = try {
-                if (action == "connect") device.connect() else device.disconnect()
-            } catch (_: SecurityException) {
-                BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED
-            }
-            journal.record(JournalCategory.LINK, "Asked Android to $action the accessory: status $status")
-            if (status == BluetoothStatusCodes.SUCCESS) return true
+    private fun askAndroid(device: BluetoothDevice, shouldConnect: Boolean): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return false
+        val status = try {
+            if (shouldConnect) device.connect() else device.disconnect()
+        } catch (_: SecurityException) {
+            BluetoothStatusCodes.ERROR_BLUETOOTH_NOT_ALLOWED
         }
-        return requestThroughMediaProfile(device, action)
+        journal.record(JournalCategory.LINK, "Asked Android to ${if (shouldConnect) "connect" else "disconnect"} the accessory: status $status")
+        return status == BluetoothStatusCodes.SUCCESS
     }
 
     @SuppressLint("DiscouragedPrivateApi", "SoonBlockedPrivateApi")
-    private suspend fun requestThroughMediaProfile(device: BluetoothDevice, action: String): Boolean {
+    private suspend fun connectThroughMediaProfile(device: BluetoothDevice): Boolean {
         HiddenApi.isUnlocked
         val profile = withTimeoutOrNull(PROFILE_TIMEOUT_MILLIS) { mediaProfile() } ?: return false
         return try {
-            val accepted = BluetoothA2dp::class.java.getMethod(action, BluetoothDevice::class.java).invoke(profile, device) == true
-            journal.record(JournalCategory.LINK, "Asked the media profile to $action: ${if (accepted) "accepted" else "declined"}")
+            val accepted = BluetoothA2dp::class.java.getMethod("connect", BluetoothDevice::class.java).invoke(profile, device) == true
+            journal.record(JournalCategory.LINK, "Asked the media profile to connect: ${if (accepted) "accepted" else "declined"}")
             accepted
         } catch (e: ReflectiveOperationException) {
             val cause = (e as? InvocationTargetException)?.cause ?: e
-            journal.record(JournalCategory.COMPATIBILITY, "Android does not let apps $action audio: ${cause.javaClass.simpleName}")
+            journal.record(JournalCategory.COMPATIBILITY, "Android does not let apps connect audio: ${cause.javaClass.simpleName}")
             false
         } finally {
             bluetooth.adapter?.closeProfileProxy(BluetoothProfile.A2DP, profile)

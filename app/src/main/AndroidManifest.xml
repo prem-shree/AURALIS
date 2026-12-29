@@ -70,8 +70,11 @@
             <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true" />
         </service>
 
-        <!-- The system sends these; no other app needs to reach the receiver. -->
-        <receiver android:name=".background.WakeReceiver" android:exported="false">
+        <!--
+          Exported because the Bluetooth process, which announces connections, does not run as the
+          system user. Only the system may send these actions, and all they cause is a fresh look.
+        -->
+        <receiver android:name=".background.WakeReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

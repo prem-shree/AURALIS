@@ -44,8 +44,12 @@ class BluetoothAccess(private val context: Context) {
 
     val canConnect: Boolean get() = connectPermissions.all(::isGranted)
 
+    /** Everything the user has to agree to. */
+    val isPermitted: Boolean get() = canConnect && scanPermissions.all(::isGranted)
+
+    /** Before Android 12 the location switch has to be on as well. */
     val canScan: Boolean
-        get() = scanPermissions.all(::isGranted) &&
+        get() = isPermitted &&
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S || context.getSystemService<LocationManager>()?.isLocationEnabled == true)
 
     private fun isGranted(permission: String) =

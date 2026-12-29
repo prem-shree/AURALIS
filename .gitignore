@@ -1,6 +1,8 @@
 # Signing material must never be committed
 keystore.properties
 
+.kotlin/
+
 release
 .vscode
 .DS_Store
@@ -657,3 +659,6 @@ obj/
 
 # End of https://www.toptal.com/developers/gitignore/api/qt,c++,clion,kotlin,python,android,pycharm,androidstudio,visualstudiocode,linux
 linux/.qmlls.ini
+
+# The finished builds are part of the project
+!/releases/*.apk

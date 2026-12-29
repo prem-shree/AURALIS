@@ -113,7 +113,8 @@ class L2capTransport(
                     if (count < 0) break
                     if (count > 0) frames.trySend(buffer.copyOf(count))
                 }
-            } catch (e: IOException) {
+            } catch (e: Exception) {
+                // Some Android builds fail with unchecked exceptions when a socket dies mid-read.
                 if (!isClosed) journal.record(JournalCategory.SOCKET, "Channel lost: ${e.message}")
             } finally {
                 frames.close()
@@ -130,6 +131,9 @@ class L2capTransport(
             }
         } catch (e: IOException) {
             throw TransportException(LinkFailure.DROPPED, e.message ?: "Write failed", e)
+        } catch (e: NullPointerException) {
+            // The system socket loses its stream when it is closed from the other side.
+            throw TransportException(LinkFailure.DROPPED, "The channel was closed", e)
         }
     }
 
@@ -144,7 +148,7 @@ class L2capTransport(
     private fun ClassicSocket.closeQuietly() {
         try {
             close()
-        } catch (_: IOException) {
+        } catch (_: Exception) {
             // Nothing left to release.
         }
     }
