@@ -23,6 +23,8 @@
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
+    <!-- Implied by the permission above, but no location is ever determined. -->
+    <uses-feature android:name="android.hardware.location" android:required="false" />
 
     <queries>
         <!-- Only one app can hold the control channel, so the user should know about these. -->

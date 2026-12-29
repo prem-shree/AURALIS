@@ -1,3 +1,6 @@
+# Signing material must never be committed
+keystore.properties
+
 release
 .vscode
 .DS_Store

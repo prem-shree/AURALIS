@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.auralis.designsystem.theme.AuralisTheme
@@ -97,7 +98,7 @@ fun <T> GlyphSelector(
         if (index >= 0) {
             val x by animateDpAsState((cellWidth + gap) * (index % columns), settle(), label = "x")
             val y by animateDpAsState((cellHeight + gap) * (index / columns), settle(), label = "y")
-            SelectionFrame(isSettled, Modifier.offset(x, y).width(cellWidth).height(cellHeight))
+            SelectionFrame(isSettled, Modifier.offset { IntOffset(x.roundToPx(), y.roundToPx()) }.width(cellWidth).height(cellHeight))
         }
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             options.chunked(columns).forEach { row ->

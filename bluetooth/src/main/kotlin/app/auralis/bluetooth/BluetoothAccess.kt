@@ -61,8 +61,15 @@ class BluetoothAccess(private val context: Context) {
         if (!canConnect || !isEnabled) return emptyList()
         return adapter?.bondedDevices.orEmpty()
             .filter(::looksLikeAirPods)
-            .map { PairedAccessory(it.address, it.alias ?: it.name ?: "AirPods", isConnected(it)) }
+            .map { PairedAccessory(it.address, nameOf(it), isConnected(it)) }
             .sortedWith(compareByDescending<PairedAccessory> { it.isConnected }.thenBy { it.name })
+    }
+
+    /** The name given on this phone, if there is one. Android 10 does not tell apps about it. */
+    @SuppressLint("MissingPermission")
+    private fun nameOf(device: BluetoothDevice): String {
+        val alias = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) device.alias else null
+        return alias ?: device.name ?: "AirPods"
     }
 
     @SuppressLint("MissingPermission")

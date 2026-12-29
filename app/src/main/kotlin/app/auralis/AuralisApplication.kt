@@ -6,6 +6,7 @@ package app.auralis
 
 import android.app.Application
 import android.content.Context
+import androidx.core.content.edit
 import app.auralis.background.BackgroundPresence
 import app.auralis.device.diagnostics.JournalCategory
 
@@ -30,11 +31,12 @@ open class AuralisApplication : Application() {
         val crashes = getSharedPreferences("crash", MODE_PRIVATE)
         crashes.getString("last", null)?.let { trace ->
             graph.log.record(JournalCategory.ERROR, "The app crashed last time: $trace")
-            crashes.edit().remove("last").apply()
+            crashes.edit { remove("last") }
         }
         val next = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            crashes.edit().putString("last", error.stackTraceToString().take(CRASH_LENGTH)).commit()
+            // Written at once: there will be no later.
+            crashes.edit(commit = true) { putString("last", error.stackTraceToString().take(CRASH_LENGTH)) }
             next?.uncaughtException(thread, error)
         }
     }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -188,7 +189,7 @@ fun AccessorySlider(
     val current = state.settings[setting]
     ConfirmationHaptics(current)
     val reported = current.target
-    var draft by remember(reported) { mutableStateOf(reported ?: range.first) }
+    var draft by remember(reported) { mutableIntStateOf(reported ?: range.first) }
     ChoiceBlock(title, description, current.note(setting, state.isReady)) {
         SliderWithValue(draft, { draft = it }, { actions.request(setting, draft) }, title, range, step, valueText, ends, state.isReady && reported != null)
     }

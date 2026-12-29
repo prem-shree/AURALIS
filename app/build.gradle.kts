@@ -90,6 +90,8 @@ android {
     lint {
         warningsAsErrors = true
         abortOnError = true
+        // Deliberate, see targetSdk above.
+        disable += "OldTargetApi"
     }
 }
 

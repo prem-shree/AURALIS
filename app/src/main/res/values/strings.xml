@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Auralis</string>
     <string name="wordmark" translatable="false">auralis</string>
     <string name="your_airpods">Your AirPods</string>
@@ -64,12 +64,10 @@
     <string name="action_details">Details</string>
     <string name="action_bluetooth_settings">Bluetooth settings</string>
     <string name="action_app_settings">App settings</string>
-    <string name="action_done">Done</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_save">Save</string>
     <string name="action_continue">Continue</string>
     <string name="action_skip">Skip</string>
-    <string name="action_close">Close</string>
 
     <string name="connect_not_reached_title">Your AirPods did not answer</string>
     <string name="connect_not_reached_text">Open the case next to your phone, or put a bud in, and try again. If they are playing for another device, disconnect them there first.</string>
@@ -111,7 +109,8 @@
         <item quantity="one">%d day ago</item>
         <item quantity="other">%d days ago</item>
     </plurals>
-    <string name="battery_spoken">%1$s: %2$d percent, %3$s</string>
+    <!-- "percent" and "received" do not change with the number. -->
+    <string name="battery_spoken" tools:ignore="PluralsCandidate">%1$s: %2$d percent, %3$s</string>
     <string name="battery_spoken_unknown">%1$s: no reading yet</string>
     <string name="low_battery_title">AirPods battery low</string>
     <string name="low_battery_text">%1$d %% left</string>
@@ -270,7 +269,6 @@
     <string name="companion_register">Register</string>
     <string name="notifications_title">Notifications</string>
     <string name="notifications_off">Off. Battery and mode are not shown in the notification shade.</string>
-    <string name="notifications_on">Allowed</string>
     <string name="low_battery_alert">Low battery warning</string>
     <string name="low_battery_alert_text">At 20 % and again at 10 %.</string>
     <string name="appearance_title">Appearance</string>
@@ -295,7 +293,7 @@
     <string name="diag_audio_yes">Connected to this phone</string>
     <string name="diag_audio_no">Not connected</string>
     <string name="diag_frames">Messages</string>
-    <string name="diag_frames_value">%1$d received, %2$d sent, %3$d not understood</string>
+    <string name="diag_frames_value" tools:ignore="PluralsCandidate">%1$d received, %2$d sent, %3$d not understood</string>
     <string name="diag_broadcast">Broadcasts</string>
     <string name="diag_broadcast_yes">Receiving</string>
     <string name="diag_broadcast_no">None at the moment</string>
@@ -403,7 +401,6 @@
 
     <!-- Licences -->
     <string name="licenses_intro">Auralis is free software under the GNU General Public License, version 3. You may use, study, share and change it. It comes without any warranty.</string>
-    <string name="licenses_open">Show full text</string>
 
     <!-- Outside the app -->
     <string name="channel_link">Connection</string>

@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.auralis.designsystem.theme.AuralisTheme
 import app.auralis.designsystem.theme.settle
@@ -69,7 +70,7 @@ fun <T> Dock(destinations: List<Destination<T>>, selected: T?, onSelect: (T) -> 
         val index = destinations.indexOfFirst { it.value == selected }
         if (index >= 0) {
             val x by animateDpAsState(cell * index, settle(), label = "marker")
-            Marker(Modifier.offset(x).width(cell).align(Alignment.TopStart))
+            Marker(Modifier.offset { IntOffset(x.roundToPx(), 0) }.width(cell).align(Alignment.TopStart))
         }
         // Five labels share the width of the screen, so they cannot grow without limit. The section
         // titles do, and screen readers read the labels in full.

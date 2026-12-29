@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.auralis.R
 import app.auralis.background.isSettled
@@ -231,7 +232,7 @@ private fun BudImage(hardware: Hardware, placement: Placement?) {
     val isWorn = placement == null || placement == Placement.IN_EAR
     val sink by animateDpAsState(if (isWorn) 0.dp else 14.dp, settle(), label = "sink")
     val strength by animateFloatAsState(if (isWorn) 1f else 0.4f, settle(), label = "strength")
-    HardwareImage(hardware, description = null, modifier = Modifier.height(196.dp).aspectRatio(hardware.aspectRatio).offset(y = sink), presence = strength)
+    HardwareImage(hardware, description = null, modifier = Modifier.height(196.dp).aspectRatio(hardware.aspectRatio).offset { IntOffset(0, sink.roundToPx()) }, presence = strength)
 }
 
 /** The one thing that needs attention, with the button that helps. */
