@@ -36,6 +36,7 @@ Goal: make the app feel finished. Haptics, a popup when the case is opened, swip
 | Test | The notification was sent before the battery levels had arrived |
 | Test | The pager prepares the next section in advance, and its animation would have run unseen |
 | Screenshot | On a phone held sideways the popup's button was cut off |
+| Film of the popup | A bud rising from the open case had its head cut off along the edge of the lid |
 | Emulator | Android delivers every match of the scan by itself. The receiver held each for a second and fell minutes behind, so a popup could have come long after the case was shut. Results are now dated by when the radio heard them |
 
 ### 4. Verification

@@ -4,7 +4,7 @@ A companion app for AirPods on Android, built for the AirPods 4 with ANC. No acc
 
 | Case opened | Connected, one bud out | Home | Noise control |
 | --- | --- | --- | --- |
-| ![Popup with an open case and three battery levels](docs/images/popup.webp) | ![Popup with one bud beside the case](docs/images/popup-connected.webp) | ![Home](docs/images/home-dark.webp) | ![Noise control](docs/images/noise-dark.webp) |
+| ![The case opens, the AirPods connect, and both buds are taken out](docs/images/popup-animation.webp) | ![Popup with one bud beside the case](docs/images/popup-connected.webp) | ![Home](docs/images/home-dark.webp) | ![Noise control](docs/images/noise-dark.webp) |
 
 | Swiping to the next section | Controls | Head gesture practice | Light theme |
 | --- | --- | --- | --- |

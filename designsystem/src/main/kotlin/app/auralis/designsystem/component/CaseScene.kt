@@ -86,17 +86,21 @@ fun CaseScene(
     val semantics = if (description == null) Modifier else Modifier.semantics { contentDescription = description }
     Canvas(modifier.aspectRatio(ASPECT_RATIO).then(semantics)) {
         layer(frames[(lid * (frames.size - 1)).roundToInt()], filter = filter)
-        val edge = lidEdge(lid)
+        // The lid is drawn first, so what it still covers has to be left out. Once it is up, a bud that
+        // rises passes in front of it.
+        val edge = lidEdge(lid) - size.height * ((lid - LID_IS_UP) / (1f - LID_IS_UP)).coerceIn(0f, 1f)
         for (bud in buds) if (!bud.isInFront) {
-            // The lid is drawn first, so what it still covers has to be left out.
-            clipRect(left = -size.width, top = edge, right = size.width * 2, bottom = size.height * 2) { bud.draw(this, filter) }
+            clipRect(left = -size.width, top = edge, right = size.width * 2, bottom = size.height * 2) { bud.draw(this, lid, filter) }
         }
         layer(front, filter = filter)
-        for (bud in buds) if (bud.isInFront) bud.draw(this, filter)
+        for (bud in buds) if (bud.isInFront) bud.draw(this, lid, filter)
     }
 }
 
 private const val ASPECT_RATIO = 660 / 720f
+
+/** From here on nothing in the case is covered any more. */
+private const val LID_IS_UP = 0.9f
 
 /** Height of the rendered scene in millimetres. */
 private const val SCENE_MM = 80f
@@ -111,7 +115,7 @@ private fun wayOut(spot: BudSpot, isStill: Boolean): Float {
 private class Bud(private val image: ImageBitmap, private val side: Int, private val spot: BudSpot, private val way: Float) {
     val isInFront: Boolean get() = way > LIFTED
 
-    fun draw(scope: DrawScope, filter: ColorFilter?) = with(scope) {
+    fun draw(scope: DrawScope, lid: Float, filter: ColorFilter?) = with(scope) {
         if (spot == BudSpot.HIDDEN) return@with
         val mm = size.height / SCENE_MM
         val up = FastOutSlowInEasing.transform((way / LIFTED).coerceIn(0f, 1f))
@@ -119,6 +123,8 @@ private class Bud(private val image: ImageBitmap, private val side: Int, private
         layer(
             image,
             offset = Offset(side * ASIDE_MM * aside * mm, (LIFT_MM * -up + (LIFT_MM + DOWN_MM) * aside) * mm),
+            // Nothing goes through a lid that is shut. There the bud fades on its way.
+            alpha = if (isInFront) 1f - (1f - lid) * (1f - aside) else 1f,
             filter = filter,
         )
     }
@@ -135,9 +141,15 @@ private class Bud(private val image: ImageBitmap, private val side: Int, private
     }
 }
 
-private fun DrawScope.layer(image: ImageBitmap, offset: Offset = Offset.Zero, filter: ColorFilter? = null) {
+private fun DrawScope.layer(image: ImageBitmap, offset: Offset = Offset.Zero, alpha: Float = 1f, filter: ColorFilter? = null) {
     withTransform({ translate(offset.x, offset.y) }) {
-        drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), colorFilter = filter, filterQuality = FilterQuality.Medium)
+        drawImage(
+            image,
+            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+            alpha = alpha,
+            colorFilter = filter,
+            filterQuality = FilterQuality.Medium,
+        )
     }
 }
 
