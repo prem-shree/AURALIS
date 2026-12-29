@@ -19,7 +19,7 @@ A companion app for AirPods on Android, built for the AirPods 4 with ANC. No acc
 ## Status
 
 Version 1.0.0. **Not yet tried with real AirPods.** Everything is covered by automated tests against a simulated accessory
-modelled on published captures. [FEATURE_MATRIX.md](FEATURE_MATRIX.md) lists what that does and does not prove.
+modelled on published captures, and the release starts on Android 15 and 17 in the emulator. [FEATURE_MATRIX.md](FEATURE_MATRIX.md) lists what that does and does not prove.
 
 ## Will it work on my phone?
 

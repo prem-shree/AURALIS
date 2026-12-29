@@ -50,7 +50,18 @@ earlier test's app. The activity now creates its view model explicitly.
 
 ### 8. Verification
 
-EMULATOR_PLACEHOLDER
+On the emulators (software emulation, no Bluetooth accessory):
+
+| Check | Android 15 | Android 17 |
+| --- | --- | --- |
+| Release APK installs and starts | yes | yes |
+| Update over the previous build | yes | not tried |
+| Setup with Android's permission dialogue | yes | first screen only |
+| Home and diagnostics with stored data (debug build) | yes | not tried |
+| Hidden socket methods: blocked without, reachable with the unlock helper, both socket types created | yes | yes |
+| "Connect" reaches Android's media service from an ordinary app | yes, declined because the test address is no audio device | not tried |
+
+The parser of `:bridge` was run on a PC with AddressSanitizer against an ARM64 library and 6,000 damaged copies of it.
 
 ### Not done
 

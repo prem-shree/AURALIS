@@ -14,6 +14,7 @@
 | Debug APK | `./gradlew :app:assembleDebug` |
 | Release APK | `./gradlew :app:assembleRelease` |
 | Tests | `./gradlew :protocol:test :device:test :bluetooth:testDebugUnitTest :app:testDebugUnitTest` |
+| Test on a connected phone or emulator, no AirPods needed | `./gradlew :bluetooth:connectedDebugAndroidTest` |
 | Lint | `./gradlew :app:lintDebug :bluetooth:lintDebug :designsystem:lintDebug` |
 | Pictures of all screens | `./gradlew :app:testDebugUnitTest -Pscreenshots --tests '*ScreenshotTest*'` |
 | Optional root module | `./gradlew :bridge:assembleRelease` |
