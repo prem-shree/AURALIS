@@ -13,6 +13,7 @@ import app.auralis.device.Clock
 import app.auralis.device.link.Presence
 import app.auralis.device.session.AacpTransport
 import app.auralis.device.testing.SimulatedAirPods
+import app.auralis.engine.CaseWait
 import app.auralis.engine.Surroundings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -83,6 +84,9 @@ class SimulatedSurroundings(private val scope: CoroutineScope) : Surroundings {
     var activeScans = 0
     var systemName: String? = null
 
+    /** Every change of what Android was asked to wait for; null means nothing. */
+    val caseWaits = mutableListOf<CaseWait?>()
+
     override fun presence(address: Flow<String?>): Flow<Presence> = combine(address, presence) { chosen, presence ->
         if (chosen == null && (presence == Presence.AWAY || presence == Presence.HERE)) Presence.NOT_CHOSEN else presence
     }
@@ -103,6 +107,10 @@ class SimulatedSurroundings(private val scope: CoroutineScope) : Surroundings {
     override suspend fun disconnect(address: String): Boolean {
         presence.value = Presence.AWAY
         return true
+    }
+
+    override fun waitForCase(wait: CaseWait?) {
+        caseWaits += wait
     }
 
     override fun renameInSystem(address: String, name: String) {

@@ -5,8 +5,6 @@
 package app.auralis.designsystem.component
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,16 +13,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -36,8 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -46,69 +47,83 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.auralis.designsystem.theme.AuralisTheme
+import app.auralis.designsystem.theme.Space
 import app.auralis.designsystem.theme.settle
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Immutable
 data class Destination<T>(val value: T, val icon: ImageVector, val label: String)
 
-/** Floating bar for phones. */
+private val DOCK_SHAPE = RoundedCornerShape(32.dp)
+private val PILL_SHAPE = RoundedCornerShape(26.dp)
+private val DOCK_PADDING = 6.dp
+private val CELL_HEIGHT = 60.dp
+
+/**
+ * Floating bar for phones. The highlight sits at [position], measured in items, so it travels with
+ * the finger while the sections are swiped. It is read while drawing; nothing is recomposed.
+ */
 @Composable
-fun <T> Dock(destinations: List<Destination<T>>, selected: T?, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> Dock(destinations: List<Destination<T>>, selected: T?, position: () -> Float, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val colors = AuralisTheme.colors
-    val shape = RoundedCornerShape(30.dp)
-    BoxWithConstraints(
-        modifier
-            .fillMaxWidth()
-            .shadow(if (colors.isDark) 0.dp else 14.dp, shape, ambientColor = Color(0x22000000), spotColor = Color(0x22000000))
-            .clip(shape)
-            .background(colors.surface)
-            .border(1.dp, colors.hairline, shape)
-            .padding(horizontal = 6.dp)
-            .selectableGroup(),
-    ) {
-        val cell = maxWidth / destinations.size
-        val index = destinations.indexOfFirst { it.value == selected }
-        if (index >= 0) {
-            val x by animateDpAsState(cell * index, settle(), label = "marker")
-            Marker(Modifier.offset { IntOffset(x.roundToPx(), 0) }.width(cell).align(Alignment.TopStart))
-        }
-        // Five labels share the width of the screen, so they cannot grow without limit. The section
-        // titles do, and screen readers read the labels in full.
-        val density = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+    // Five labels share the width of the screen, so they cannot grow without limit. The section
+    // titles do, and screen readers read the labels in full.
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+        BoxWithConstraints(
+            modifier
+                .fillMaxWidth()
+                .shadow(if (colors.isDark) 0.dp else 16.dp, DOCK_SHAPE, ambientColor = Color(0x24000000), spotColor = Color(0x24000000))
+                .clip(DOCK_SHAPE)
+                .background(colors.surface)
+                .border(1.dp, colors.hairline, DOCK_SHAPE)
+                .padding(DOCK_PADDING)
+                .selectableGroup(),
+        ) {
+            val cell = maxWidth / destinations.size
+            Box(
+                Modifier
+                    .offset { IntOffset((cell.toPx() * position()).roundToInt(), 0) }
+                    .width(cell)
+                    .height(CELL_HEIGHT)
+                    .background(colors.accentSoft, PILL_SHAPE),
+            )
             Row {
-                destinations.forEach { DestinationCell(it, it.value == selected, onSelect, Modifier.width(cell)) }
+                destinations.forEachIndexed { index, destination ->
+                    DockCell(
+                        destination = destination,
+                        isSelected = destination.value == selected,
+                        closeness = { (1f - abs(position() - index)).coerceIn(0f, 1f) },
+                        onSelect = { onSelect(destination.value) },
+                        modifier = Modifier.width(cell),
+                    )
+                }
             }
         }
     }
 }
 
-/** Three dots above the current section, the only moving part of the bar. */
+/** @param closeness 1 when this is the section in view, 0 from one section away */
 @Composable
-private fun Marker(modifier: Modifier) {
-    val accent = AuralisTheme.colors.accent
-    Box(modifier.padding(top = 7.dp), contentAlignment = Alignment.TopCenter) {
-        Canvas(Modifier.size(width = 18.dp, height = 4.dp)) {
-            repeat(3) { drawCircle(accent, radius = size.height / 2, center = Offset(size.width * (it + 0.5f) / 3, size.height / 2)) }
-        }
-    }
-}
-
-@Composable
-private fun <T> DestinationCell(destination: Destination<T>, isSelected: Boolean, onSelect: (T) -> Unit, modifier: Modifier) {
+private fun <T> DockCell(destination: Destination<T>, isSelected: Boolean, closeness: () -> Float, onSelect: () -> Unit, modifier: Modifier) {
     val colors = AuralisTheme.colors
-    val tint by animateColorAsState(if (isSelected) colors.content else colors.contentMuted, settle(), label = "tint")
     Column(
-        modifier
-            .heightIn(min = 68.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .selectable(isSelected, role = Role.Tab) { onSelect(destination.value) }
-            .padding(top = 17.dp, bottom = 9.dp, start = 2.dp, end = 2.dp),
+        modifier.height(CELL_HEIGHT).pickable(isSelected, PILL_SHAPE, role = Role.Tab, onPick = onSelect).padding(horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
-        Icon(destination.icon, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))
-        Text(destination.label, style = AuralisTheme.type.caption, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.size(24.dp)) {
+            Icon(destination.icon, contentDescription = null, tint = colors.contentMuted, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - closeness() })
+            Icon(destination.icon, contentDescription = null, tint = colors.accentText, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = closeness() })
+        }
+        BasicText(
+            destination.label,
+            style = AuralisTheme.type.dock,
+            color = { lerp(colors.contentMuted, colors.content, closeness()) },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -122,16 +137,16 @@ fun <T> Rail(destinations: List<Destination<T>>, selected: T?, onSelect: (T) -> 
     ) {
         destinations.forEach { destination ->
             val isSelected = destination.value == selected
+            val container by animateColorAsState(if (isSelected) colors.accentSoft else Color.Transparent, settle(), label = "container")
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .pickable(isSelected, AuralisTheme.controlShape, role = Role.Tab) { onSelect(destination.value) }
+                    .background(container)
                     .heightIn(min = 52.dp)
-                    .clip(AuralisTheme.controlShape)
-                    .background(if (isSelected) colors.surfaceRaised else Color.Transparent)
-                    .selectable(isSelected, role = Role.Tab) { onSelect(destination.value) }
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.group),
             ) {
                 Icon(destination.icon, contentDescription = null, tint = if (isSelected) colors.accentText else colors.contentMuted, modifier = Modifier.size(22.dp))
                 Text(destination.label, style = AuralisTheme.type.bodyStrong, color = if (isSelected) colors.content else colors.contentMuted)

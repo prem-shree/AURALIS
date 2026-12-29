@@ -10,10 +10,12 @@ import android.os.Build
 import androidx.core.content.getSystemService
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
+import app.auralis.background.CaseScanReceiver
 import app.auralis.bluetooth.BluetoothAccess
 import app.auralis.bluetooth.presence.AudioConnector
 import app.auralis.bluetooth.presence.CompanionLink
 import app.auralis.bluetooth.presence.PresenceMonitor
+import app.auralis.bluetooth.scan.CaseScan
 import app.auralis.bluetooth.scan.ProximityScanner
 import app.auralis.data.AccessoryStore
 import app.auralis.data.KeystoreSealer
@@ -25,6 +27,7 @@ import app.auralis.engine.AccessoryEngine
 import app.auralis.engine.BluetoothSurroundings
 import app.auralis.engine.PhoneControls
 import app.auralis.engine.Surroundings
+import app.auralis.popup.ScreenState
 import app.auralis.system.PhoneAssistant
 import app.auralis.system.PhoneCalls
 import app.auralis.system.PhoneMedia
@@ -52,6 +55,7 @@ class AppGraph(
     val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
     val log = EventLog(clock)
+    val screens = ScreenState()
 
     val bluetooth = BluetoothAccess(this.context)
     val presenceMonitor = PresenceMonitor(this.context, bluetooth)
@@ -74,6 +78,8 @@ class AppGraph(
             scanner = ProximityScanner(bluetooth, clock, log),
             connector = AudioConnector(this.context, bluetooth, log),
             companion = companion,
+            caseScan = CaseScan(bluetooth, log),
+            onCaseHit = CaseScanReceiver.pendingIntent(this.context),
             journal = log,
         ),
         accessories = accessories,

@@ -34,6 +34,12 @@ data class AppSettings(
     val modeCycle: Set<ListeningMode>? = null,
 
     val warnsAboutLowBattery: Boolean = true,
+    val hasHaptics: Boolean = true,
+
+    /** Connection popup when the case is opened. */
+    val showsPopup: Boolean = true,
+    /** Also when the accessory connects without a word about the lid. */
+    val showsPopupOnConnection: Boolean = true,
     val hasFinishedSetup: Boolean = false,
 ) {
     /** Cycle to use for presses and for the quick settings tile. */

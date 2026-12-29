@@ -9,6 +9,7 @@ import android.content.Context
 import androidx.core.content.edit
 import app.auralis.background.BackgroundPresence
 import app.auralis.device.diagnostics.JournalCategory
+import app.auralis.popup.PopupPresenter
 
 open class AuralisApplication : Application() {
     lateinit var graph: AppGraph
@@ -21,6 +22,7 @@ open class AuralisApplication : Application() {
         graph.calls.follow()
         graph.engine.start()
         BackgroundPresence(this, graph).start()
+        PopupPresenter(this, graph).start()
     }
 
     /** Overridden by tests. */

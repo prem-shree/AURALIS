@@ -7,6 +7,7 @@ outer dimensions. No Apple artwork, CAD data or photographs are involved.
 
     pip install bpy numpy scikit-image pillow
     python render_hardware.py OUTPUT_DIR [--draft] [--only left,right,case,case_open]
+    python render_hardware.py OUTPUT_DIR [--draft] --only layers
     python export_webp.py OUTPUT_DIR ../../designsystem/src/main/res/drawable-nodpi
 """
 import argparse
@@ -358,6 +359,42 @@ def scene_case(step):
     return (0, 0, 0), 56.0
 
 
+LID_FRAMES = 18
+LID_ANGLE = 78
+
+
+def scene_case_layer(step, layer):
+    """Parts of the opening case, all seen by the same camera, so that the app can stack them.
+
+    layer: a number for the case without buds at that moment of opening, "front" for the wall that
+    covers the lower half of the buds, "left" or "right" for a bud on its own.
+    """
+    low, high = (-27, -12.5, -25), (27, 12.5, 25)
+    if layer in ("left", "right"):
+        mirror, side = (False, -1) if layer == "left" else (True, 1)
+        item = bud(layer, mirror, step * 1.3)
+        item.location = (side * 14.8, -0.4, SEAM - 2.0)
+        item.rotation_euler = (0, 0, math.radians(10 * side))
+    elif layer == "front":
+        def front(p):
+            return np.maximum(case_bottom_field(p), p[1] + 7.6)
+        mesh_from("front", front, low, (27, -5, 9), step * 1.4).data.materials.append(plastic())
+    else:
+        bottom = mesh_from("bottom", case_bottom_field, low, (27, 12.5, 9), step * 1.4)
+        lid = mesh_from("lid", case_lid_field, (-27, -12.5, 6), high, step * 1.4)
+        for part in (bottom, lid):
+            part.data.materials.append(plastic())
+        hinge = bpy.data.objects.new("hinge", None)
+        hinge.location = (0, 9.4, SEAM)
+        bpy.context.collection.objects.link(hinge)
+        lid.parent = hinge
+        lid.location = (0, -9.4, -SEAM)
+        # The spring of the real lid: slow at both ends.
+        t = layer / (LID_FRAMES - 1)
+        hinge.rotation_euler = (math.radians(-LID_ANGLE * t * t * (3 - 2 * t)), 0, 0)
+    return (0, 2, 7.5), 80.0
+
+
 def scene_case_open(step):
     parent = bpy.data.objects.new("open case", None)
     bpy.context.collection.objects.link(parent)
@@ -396,11 +433,18 @@ def main():
         "case": (lambda: scene_case(step), (1200, 1100)),
         "case_open": (lambda: scene_case_open(step), (1100, 1200)),
     }
-    for name in options.only.split(","):
+    for layer in [*range(LID_FRAMES), "front", "left", "right"]:
+        name = f"lid_{layer:02d}" if isinstance(layer, int) else f"layer_{layer}"
+        builders[name] = (lambda layer=layer: scene_case_layer(step, layer), (660, 720))
+    names = options.only.split(",")
+    if names == ["layers"]:
+        names = [name for name in builders if name.startswith(("lid_", "layer_"))]
+        samples = min(samples, 96)
+    for name in names:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         build, (width, height) = builders[name]
         target, size = build()
-        studio(target, size, (int(width * scale), int(height * scale)), samples, elevation=14.0 if name == "case_open" else 6.0)
+        studio(target, size, (int(width * scale), int(height * scale)), samples, elevation=14.0 if name.startswith(("case_open", "lid_", "layer_")) else 6.0)
         render(os.path.join(options.output, f"{name}.png"))
 
 

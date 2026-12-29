@@ -4,7 +4,13 @@
  */
 package app.auralis.ui.noise
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +38,7 @@ import app.auralis.designsystem.component.GlyphSelector
 import app.auralis.designsystem.component.Panel
 import app.auralis.designsystem.component.RowDivider
 import app.auralis.designsystem.theme.AuralisTheme
+import app.auralis.designsystem.theme.Space
 import app.auralis.device.automation.ConversationReaction
 import app.auralis.device.model.Feature
 import app.auralis.device.session.target
@@ -44,9 +51,9 @@ import app.auralis.ui.common.AccessorySlider
 import app.auralis.ui.common.AccessorySwitch
 import app.auralis.ui.common.ChoiceBlock
 import app.auralis.ui.common.ConfirmationHaptics
+import app.auralis.ui.common.LabelledSlider
 import app.auralis.ui.common.NeedsConnection
 import app.auralis.ui.common.Screen
-import app.auralis.ui.common.SliderWithValue
 import app.auralis.ui.common.modeOptions
 import app.auralis.ui.common.pattern
 import app.auralis.ui.home.ModeCaption
@@ -59,17 +66,6 @@ fun NoiseScreen(ui: UiState, actions: Actions) {
         if (Feature.LISTENING_MODES in state.features) ModeStage(state, actions)
         if (Feature.ADAPTIVE_AUDIO in state.features) AdaptivePanel(state, actions)
         if (Feature.CONVERSATION_AWARENESS in state.features) ConversationPanel(ui, actions)
-        if (Feature.ONE_BUD_NOISE_CANCELLATION in state.features) {
-            Panel {
-                AccessorySwitch(
-                    Setting.NoiseCancellationWithOneBud,
-                    stringResource(R.string.one_bud),
-                    state,
-                    actions,
-                    description = stringResource(R.string.one_bud_text),
-                )
-            }
-        }
     }
 }
 
@@ -81,16 +77,17 @@ private fun ModeStage(state: AccessoryState, actions: Actions) {
     Panel {
         Field(
             pattern = if (state.isReady) mode.target?.pattern ?: FieldPattern.Idle else FieldPattern.Idle,
-            modifier = Modifier.fillMaxWidth().height(220.dp),
+            modifier = Modifier.fillMaxWidth().height(212.dp),
         )
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
-            Text(
+        Column(Modifier.padding(start = Space.inset, end = Space.inset, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            AnimatedContent(
                 // The value the accessory reported, not the one that was tapped.
-                text = mode?.value?.let { stringResource(it.label) } ?: stringResource(R.string.mode_unknown),
-                style = AuralisTheme.type.headline,
-                color = AuralisTheme.colors.content,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
+                targetState = mode?.value?.let { stringResource(it.label) } ?: stringResource(R.string.mode_unknown),
+                transitionSpec = { (fadeIn() + slideInVertically { it / 3 }) togetherWith fadeOut() },
+                label = "mode",
+            ) {
+                Text(it, style = AuralisTheme.type.headline, color = AuralisTheme.colors.content, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
             ModeCaption(mode)
         }
         GlyphSelector(
@@ -101,17 +98,30 @@ private fun ModeStage(state: AccessoryState, actions: Actions) {
             isEnabled = state.isReady,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
         )
+        if (Feature.ONE_BUD_NOISE_CANCELLATION in state.features) {
+            RowDivider(Modifier.padding(top = 4.dp))
+            AccessorySwitch(
+                Setting.NoiseCancellationWithOneBud,
+                stringResource(R.string.one_bud),
+                state,
+                actions,
+                description = stringResource(R.string.one_bud_text),
+            )
+        }
     }
 }
 
 @Composable
 private fun AdaptivePanel(state: AccessoryState, actions: Actions) {
-    Panel(title = stringResource(R.string.mode_adaptive)) {
-        val isActive = state.mode?.value == ListeningMode.ADAPTIVE
+    val isActive = state.mode?.value == ListeningMode.ADAPTIVE
+    Panel(
+        title = stringResource(R.string.adaptive_balance),
+        text = stringResource(R.string.adaptive_balance_text) + if (isActive) "" else " " + stringResource(R.string.adaptive_only),
+    ) {
         AccessorySlider(
             setting = Setting.AdaptiveStrength,
-            title = stringResource(R.string.adaptive_balance),
-            description = stringResource(R.string.adaptive_balance_text) + if (isActive) "" else " " + stringResource(R.string.adaptive_only),
+            title = null,
+            label = stringResource(R.string.adaptive_balance),
             state = state,
             actions = actions,
             valueText = { level ->
@@ -130,14 +140,8 @@ private fun AdaptivePanel(state: AccessoryState, actions: Actions) {
 private fun ConversationPanel(ui: UiState, actions: Actions) {
     val rules = ui.settings.conversation
     val isOn = ui.accessory.settings[Setting.ConversationAwareness].target == true
-    Panel(title = stringResource(R.string.conversation)) {
-        AccessorySwitch(
-            Setting.ConversationAwareness,
-            stringResource(R.string.conversation),
-            ui.accessory,
-            actions,
-            description = stringResource(R.string.conversation_text),
-        )
+    Panel(title = stringResource(R.string.conversation), text = stringResource(R.string.conversation_text)) {
+        AccessorySwitch(Setting.ConversationAwareness, stringResource(R.string.conversation_switch), ui.accessory, actions)
         AnimatedVisibility(isOn) {
             Column {
                 RowDivider()
@@ -154,15 +158,16 @@ private fun ConversationPanel(ui: UiState, actions: Actions) {
                 }
                 AnimatedVisibility(rules.reaction == ConversationReaction.LOWER_VOLUME) {
                     var draft by remember(rules.volumePercent) { mutableIntStateOf(rules.volumePercent) }
-                    ChoiceBlock(stringResource(R.string.conversation_volume), description = null) {
-                        SliderWithValue(
+                    val title = stringResource(R.string.conversation_volume)
+                    ChoiceBlock(title, stringResource(R.string.conversation_volume_text), value = stringResource(R.string.percent, draft)) {
+                        LabelledSlider(
                             value = draft,
                             onChange = { draft = it },
                             onFinish = { actions.change { it.copy(conversation = it.conversation.copy(volumePercent = draft)) } },
-                            label = stringResource(R.string.conversation_volume),
+                            label = title,
                             range = 10..90,
                             step = 5,
-                            valueText = { stringResource(R.string.conversation_volume_value, it) },
+                            spoken = stringResource(R.string.percent, draft),
                         )
                     }
                 }

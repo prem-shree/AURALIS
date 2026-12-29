@@ -58,8 +58,7 @@ class ProximityScanner(
             }
 
             private fun forward(result: ScanResult) {
-                val data = result.scanRecord?.getManufacturerSpecificData(ProximityAdvert.COMPANY_ID) ?: return
-                trySend(Broadcast(result.device.address, result.rssi, data, clock.now()))
+                result.toBroadcast(clock)?.let(::trySend)
             }
         }
         val settings = ScanSettings.Builder().setScanMode(pace.mode).build()

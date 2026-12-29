@@ -43,6 +43,16 @@
             </intent-filter>
         </activity>
 
+        <!-- A task of its own: closing the popup must lead back to where the user was, not into the app. -->
+        <activity
+            android:name=".popup.CasePopupActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|locale|layoutDirection|keyboard|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.auralis.popup"
+            android:theme="@style/Theme.Auralis.Popup" />
+
         <service
             android:name=".background.LinkService"
             android:exported="false"
@@ -83,6 +93,9 @@
         </receiver>
 
         <receiver android:name=".background.ModeReceiver" android:exported="false" />
+
+        <!-- Reached through a pending intent only. -->
+        <receiver android:name=".background.CaseScanReceiver" android:exported="false" />
 
         <receiver android:name=".background.BatteryWidget" android:exported="false" android:label="@string/battery">
             <intent-filter>

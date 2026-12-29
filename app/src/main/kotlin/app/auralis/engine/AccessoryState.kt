@@ -38,6 +38,8 @@ data class AccessoryState(
     val isTalking: Boolean = false,
     val call: CallState = CallState.NONE,
     val connecting: ConnectAttempt = ConnectAttempt.NONE,
+    /** The control channel has worked on this phone before, so losing it is worth mentioning. */
+    val canOpenChannel: Boolean = false,
 ) {
     /** The control channel is open: settings can be read and changed. */
     val isReady: Boolean get() = link == LinkState.Ready

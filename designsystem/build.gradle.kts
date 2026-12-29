@@ -40,6 +40,7 @@ dependencies {
     api(libs.compose.animation)
     api(libs.compose.material3)
     api(libs.compose.ui)
+    implementation(libs.androidx.core)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.androidx.lifecycle.runtime.compose)
     debugImplementation(libs.compose.ui.tooling)

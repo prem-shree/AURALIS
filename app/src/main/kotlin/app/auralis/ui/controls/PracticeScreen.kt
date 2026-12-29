@@ -23,8 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -32,13 +30,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.auralis.R
-import app.auralis.designsystem.component.Choice
-import app.auralis.designsystem.component.ChoiceBar
 import app.auralis.designsystem.component.Panel
 import app.auralis.designsystem.component.RowDivider
+import app.auralis.designsystem.haptic.Haptic
+import app.auralis.designsystem.haptic.LocalHaptics
 import app.auralis.designsystem.icon.AuralisIcons
 import app.auralis.designsystem.theme.AuralisTheme
-import app.auralis.device.automation.GestureSensitivity
+import app.auralis.designsystem.theme.Space
 import app.auralis.device.automation.HeadGesture
 import app.auralis.engine.Practice
 import app.auralis.protocol.sensor.MotionSample
@@ -55,9 +53,9 @@ fun PracticeScreen(ui: UiState, practice: Practice?, actions: Actions, onBack: (
         actions.startPractice()
         onDispose(actions::stopPractice)
     }
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHaptics.current
     LaunchedEffect(practice?.count) {
-        if ((practice?.count ?: 0) > 0) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        if ((practice?.count ?: 0) > 0) haptics.play(Haptic.CONFIRM)
     }
     val samples = practice?.samples.orEmpty()
     Screen(stringResource(R.string.practice_title), onBack = onBack) {
@@ -69,18 +67,8 @@ fun PracticeScreen(ui: UiState, practice: Practice?, actions: Actions, onBack: (
             RowDivider()
             Trace(stringResource(R.string.practice_shake_axis), samples, ui.settings.gestureSensitivity.peakRate, practice?.recognised == HeadGesture.SHAKE, MotionSample::shakeRate)
         }
-        Panel {
-            ChoiceBlock(stringResource(R.string.gestures_sensitivity), description = null) {
-                ChoiceBar(
-                    choices = listOf(
-                        Choice(GestureSensitivity.LOW, stringResource(R.string.sensitivity_low)),
-                        Choice(GestureSensitivity.NORMAL, stringResource(R.string.sensitivity_normal)),
-                        Choice(GestureSensitivity.HIGH, stringResource(R.string.sensitivity_high)),
-                    ),
-                    selected = ui.settings.gestureSensitivity,
-                    onSelect = { sensitivity -> actions.change { it.copy(gestureSensitivity = sensitivity) } },
-                )
-            }
+        Panel(title = stringResource(R.string.gestures_sensitivity)) {
+            ChoiceBlock(title = null, description = null) { SensitivityBar(ui, actions) }
         }
     }
 }
@@ -91,7 +79,7 @@ private fun Verdict(practice: Practice?, isWorn: Boolean, hasData: Boolean) {
     val gesture = practice?.recognised
     AnimatedContent(gesture to (practice?.count ?: 0), label = "verdict") { (shown, _) ->
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(20.dp).semantics { liveRegion = LiveRegionMode.Assertive },
+            Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(Space.inset).semantics { liveRegion = LiveRegionMode.Assertive },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -124,7 +112,7 @@ private fun Trace(label: String, samples: List<MotionSample>, threshold: Float, 
     val colors = AuralisTheme.colors
     val description = stringResource(R.string.practice_chart, label)
     val tint: Color = if (isHighlighted) colors.accent else colors.contentMuted
-    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(Space.inset), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         Text(label, style = AuralisTheme.type.label, color = colors.contentMuted)
         Canvas(Modifier.fillMaxWidth().height(84.dp).semantics { contentDescription = description }) {
             val middle = size.height / 2

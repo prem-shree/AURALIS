@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.auralis.designsystem.haptic.ProvideHaptics
 
 private val LocalColors = staticCompositionLocalOf { AuralisColors.Dark }
 private val LocalType = staticCompositionLocalOf { AuralisType.Default }
@@ -47,6 +48,7 @@ fun <T> settle(): FiniteAnimationSpec<T> =
 fun AuralisTheme(
     isDark: Boolean = isSystemInDarkTheme(),
     usesWallpaperColors: Boolean = false,
+    hasHaptics: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -75,7 +77,6 @@ fun AuralisTheme(
             LocalType provides type,
             LocalReducedMotion provides isMotionReduced,
             LocalContentColor provides colors.content,
-            content = content,
-        )
+        ) { ProvideHaptics(hasHaptics, content) }
     }
 }

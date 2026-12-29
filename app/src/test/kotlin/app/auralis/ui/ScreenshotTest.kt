@@ -4,6 +4,7 @@
  */
 package app.auralis.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import app.auralis.TestApplication
 import app.auralis.data.AppSettings
 import app.auralis.data.ThemeChoice
@@ -52,7 +54,8 @@ class ScreenshotTest {
         compose.mainClock.autoAdvance = true
     }
 
-    private fun open(section: String) = compose.onNode(hasText(section) and hasClickAction()).performClick()
+    /** Without a touch, whose ripple would be caught in the picture. */
+    private fun open(section: String) = compose.onNode(hasText(section) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
 
     private fun sections(theme: ThemeChoice, suffix: String) {
         app.connectAccessory(AppSettings(theme = theme))
@@ -69,6 +72,17 @@ class ScreenshotTest {
     fun light() = sections(ThemeChoice.LIGHT, "light")
 
     private val isDark = AppSettings(theme = ThemeChoice.DARK)
+
+    /** Whole sections in one picture, to judge rhythm and alignment. */
+    @Test
+    @Config(qualifiers = "w411dp-h2600dp-xhdpi")
+    fun tall() {
+        app.connectAccessory(isDark)
+        for (section in listOf("Home", "Noise", "Controls", "Audio", "Device")) {
+            open(section)
+            shoot("tall-${section.lowercase()}")
+        }
+    }
 
     @Test
     fun setup() {

@@ -58,6 +58,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             modeCycle = from[MODE_CYCLE]?.mapNotNullTo(linkedSetOf()) { name -> ListeningMode.entries.find { it.name == name } }
                 ?.takeIf { it.isNotEmpty() },
             warnsAboutLowBattery = from[LOW_BATTERY] ?: default.warnsAboutLowBattery,
+            hasHaptics = from[HAPTICS] ?: default.hasHaptics,
+            showsPopup = from[POPUP] ?: default.showsPopup,
+            showsPopupOnConnection = from[POPUP_ON_CONNECTION] ?: default.showsPopupOnConnection,
             hasFinishedSetup = from[SETUP_DONE] ?: default.hasFinishedSetup,
         )
     }
@@ -75,6 +78,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         to[PRESSES_USED] = settings.hasCustomisedPresses || settings.presses.customised.isNotEmpty()
         settings.modeCycle?.let { cycle -> to[MODE_CYCLE] = cycle.mapTo(mutableSetOf()) { it.name } } ?: to.remove(MODE_CYCLE)
         to[LOW_BATTERY] = settings.warnsAboutLowBattery
+        to[HAPTICS] = settings.hasHaptics
+        to[POPUP] = settings.showsPopup
+        to[POPUP_ON_CONNECTION] = settings.showsPopupOnConnection
         to[SETUP_DONE] = settings.hasFinishedSetup
     }
 
@@ -102,6 +108,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val PRESSES_USED = booleanPreferencesKey("presses_used")
         val MODE_CYCLE = stringSetPreferencesKey("mode_cycle")
         val LOW_BATTERY = booleanPreferencesKey("low_battery")
+        val HAPTICS = booleanPreferencesKey("haptics")
+        val POPUP = booleanPreferencesKey("popup")
+        val POPUP_ON_CONNECTION = booleanPreferencesKey("popup_on_connection")
         val SETUP_DONE = booleanPreferencesKey("setup_done")
     }
 }

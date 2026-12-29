@@ -9,6 +9,7 @@ import app.auralis.bluetooth.scan.BroadcastMatcher
 import app.auralis.bluetooth.scan.Fingerprint
 import app.auralis.bluetooth.scan.ScanException
 import app.auralis.bluetooth.scan.ScanPace
+import app.auralis.bluetooth.scan.Sighting
 import app.auralis.data.AccessoryStore
 import app.auralis.data.AppSettings
 import app.auralis.data.ChosenAccessory
@@ -28,9 +29,13 @@ import app.auralis.device.automation.VolumeControl
 import app.auralis.device.battery.BatteryBook
 import app.auralis.device.diagnostics.Journal
 import app.auralis.device.diagnostics.JournalCategory
+import app.auralis.device.encounter.CaseWatcher
+import app.auralis.device.encounter.Encounter
+import app.auralis.device.encounter.ModelLearner
 import app.auralis.device.link.AccessoryLink
 import app.auralis.device.link.LinkState
 import app.auralis.device.link.Presence
+import app.auralis.device.model.AirPodsModel
 import app.auralis.device.model.FeatureResolver
 import app.auralis.device.session.SessionEvent
 import app.auralis.device.session.SessionStatistics
@@ -43,14 +48,19 @@ import app.auralis.protocol.proximity.LidState
 import app.auralis.protocol.sensor.MotionSample
 import app.auralis.protocol.setting.ListeningMode
 import app.auralis.protocol.setting.Setting
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -61,6 +71,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the engine uses on the phone itself. */
@@ -112,6 +123,19 @@ class AccessoryEngine(
     private data class Air(val wear: WearState? = null, val lid: LidState = LidState.UNKNOWN, val isNearby: Boolean = false)
 
     private val air = MutableStateFlow(Air())
+    private val caseWatcher = CaseWatcher(clock, journal)
+    private val modelLearner = ModelLearner(clock)
+
+    private val _encounters = MutableSharedFlow<Encounter>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /**
+     * Occasions for the connection popup. While the case stays open the same one is repeated until
+     * [settle] is called for it.
+     */
+    val encounters: SharedFlow<Encounter> = _encounters.asSharedFlow()
+
+    /** Present while the lid is open, as far as anybody can tell. */
+    val opening: StateFlow<Encounter?> = caseWatcher.opening
     private var lastSightingAt = 0L
 
     private val attempt = MutableStateFlow(ConnectAttempt.NONE)
@@ -132,7 +156,8 @@ class AccessoryEngine(
         combine(chosen, link.link, session, ::Triple),
         combine(book.status, air, ::Pair),
         combine(conversation.isTalking, phone.calls.state, attempt, ::Triple),
-    ) { (chosen, link, session), (battery, air), (isTalking, call, attempt) ->
+        workedOnBuild,
+    ) { (chosen, link, session), (battery, air), (isTalking, call, attempt), workedOnBuild ->
         val isReady = link == LinkState.Ready
         AccessoryState(
             chosen = chosen,
@@ -146,6 +171,7 @@ class AccessoryEngine(
             isTalking = isTalking,
             call = call,
             connecting = if (link is LinkState.Idle) attempt else ConnectAttempt.NONE,
+            canOpenChannel = workedOnBuild == build,
         )
     }.eagerly(AccessoryState())
 
@@ -158,9 +184,7 @@ class AccessoryEngine(
         if (hasStarted) return
         hasStarted = true
         scope.launch {
-            book.restore(accessories.lastBattery.first())
-            // Settings have to be loaded before a connection acts on them.
-            preferences.settings.first()
+            restore()
             link.run()
         }
         scope.launch { followLink() }
@@ -172,7 +196,29 @@ class AccessoryEngine(
         scope.launch { link.events.collect(::onEvent) }
         scope.launch { scanWhenUseful() }
         scope.launch { forgetOldBroadcasts() }
+        scope.launch { followArrivals() }
+        scope.launch { waitForCase() }
         scope.launch { settings.map { it.gestureSensitivity }.distinctUntilChanged().collect { restartPracticeDetector() } }
+    }
+
+    private val restored = CompletableDeferred<Unit>()
+
+    /**
+     * Waits until everything stored has arrived in this object. Without the keys it would take the
+     * user's own case for a stranger's, and without the settings a connection would act on defaults.
+     */
+    private suspend fun restore() {
+        withTimeoutOrNull(STORAGE_MILLIS) {
+            val storedKeys = accessories.keys.first()
+            keys.first { it == storedKeys }
+            val storedSettings = preferences.settings.first()
+            settings.first { it == storedSettings }
+            val storedAccessory = accessories.chosen.first()
+            state.first { it.chosen == storedAccessory }
+        }
+        book.restore(accessories.lastBattery.first())
+        accessories.lidOpenAt.first()?.let(caseWatcher::resume)
+        restored.complete(Unit)
     }
 
     // Following the link
@@ -328,6 +374,7 @@ class AccessoryEngine(
      * accessory is connected but its control channel is not, when broadcasts are all there is.
      */
     private suspend fun scanWhenUseful() {
+        restored.await()
         val isWatched = watchers.map { it > 0 }.distinctUntilChanged().transformLatest { watched ->
             // Android blocks apps that restart scans too often. Rotating the phone should not count.
             if (!watched) delay(5_000)
@@ -360,7 +407,7 @@ class AccessoryEngine(
         else -> ScanNeed.ONLY_SOURCE
     }
 
-    private fun onBroadcast(broadcast: Broadcast) {
+    private suspend fun onBroadcast(broadcast: Broadcast) {
         val fingerprint = Fingerprint(
             keys = keys.value,
             model = state.value.model,
@@ -374,13 +421,90 @@ class AccessoryEngine(
         )
         lastSightingAt = clock.now()
         book.onBroadcast(sighting.batteries, sighting.isExact)
-        air.update { Air(sighting.wear ?: it.wear, if (sighting.lid == LidState.UNKNOWN) it.lid else sighting.lid, isNearby = true) }
+        followLid(sighting)
+        // The watcher settles contradictions between the two buds, so that the picture does not flicker.
+        val lid = when {
+            caseWatcher.opening.value != null -> LidState.OPEN
+            sighting.lid == LidState.CLOSED -> LidState.CLOSED
+            else -> air.value.lid
+        }
+        air.update { Air(sighting.wear ?: it.wear, lid, isNearby = true) }
+    }
+
+    private suspend fun followLid(sighting: Sighting) {
+        val model = sighting.modelId?.let(AirPodsModel::ofBroadcastId)
+        val expected = state.value.chosen?.caseModel
+        // Levels may come from any plausible model, but a popup for somebody else's case would be a nuisance.
+        if (sighting.isVerified || expected == null || model == expected) {
+            caseWatcher.onLid(sighting.lid, sighting.isVerified, sighting.rssi)?.let { _encounters.emit(it) }
+            rememberLid()
+        }
+        if (model != null) learnModel(model, sighting)
+    }
+
+    private var savedLidOpenAt: Long? = null
+
+    private suspend fun rememberLid() {
+        val openAt = caseWatcher.lastOpenAt
+        val saved = savedLidOpenAt
+        if (openAt == saved || openAt != null && saved != null && openAt - saved < LID_SAVE_MILLIS) return
+        savedLidOpenAt = openAt
+        accessories.saveLidOpenAt(openAt)
+    }
+
+    private suspend fun learnModel(model: AirPodsModel, sighting: Sighting) {
+        val current = state.value
+        val isCredible = current.isConnected && sighting.rssi >= CaseWatcher.NEXT_TO_PHONE_RSSI
+        // Where the control channel works, it has told already.
+        if (!isCredible || current.model != null) return
+        val learned = modelLearner.onSighting(model)
+        if (learned != null && learned != current.chosen?.broadcastModel) accessories.learnFromBroadcast(learned)
+    }
+
+    /** From the scan Android runs on its own. The process may have been started just for this. */
+    suspend fun onBackgroundBroadcasts(broadcasts: List<Broadcast>) = withContext(scope.coroutineContext.minusKey(Job)) {
+        restored.await()
+        broadcasts.forEach { onBroadcast(it) }
+    }
+
+    /** Address of the device whose connection started the app, or was reported to it last. */
+    private var waker: String? = null
+
+    /** Android reports a device that has just connected, before its audio is ready. */
+    fun onDeviceConnected(address: String) = act { waker = address }
+
+    private suspend fun followArrivals() {
+        restored.await()
+        state.map { it.isConnected }.distinctUntilChanged().collect { isConnected ->
+            val wasWoken = waker != null && waker.equals(chosen.value?.address, ignoreCase = true)
+            waker = null
+            caseWatcher.onConnection(isConnected, wasWoken)?.let { _encounters.emit(it) }
+        }
+    }
+
+    /** Shown, or deliberately not. The encounter will not come again. */
+    fun settle(encounter: Encounter) = act { caseWatcher.settle(encounter) }
+
+    /** Android listens for the case while the accessory is away. Once it is connected there is nothing left to announce. */
+    private suspend fun waitForCase() {
+        restored.await()
+        combine(settings, state) { settings, current ->
+            val isAway = (current.link as? LinkState.Idle)?.presence == Presence.AWAY
+            val isWanted = settings.showsPopup && settings.hasFinishedSetup && current.chosen != null
+            if (isWanted && isAway) CaseWait(current.chosen.caseModel?.broadcastId) else null
+        }.distinctUntilChanged().collectLatest { wait ->
+            // The state passes through intermediate steps, and Android blocks apps that restart scans too often.
+            delay(CASE_WAIT_SETTLE_MILLIS)
+            surroundings.waitForCase(wait)
+        }
     }
 
     private suspend fun forgetOldBroadcasts() {
         while (true) {
             delay(10_000)
             book.expireBroadcasts()
+            caseWatcher.expire()
+            rememberLid()
             if (air.value.isNearby && clock.now() - lastSightingAt > NEARBY_MILLIS) air.value = Air()
         }
     }
@@ -422,6 +546,8 @@ class AccessoryEngine(
     private fun forgetWhatWeKnow() {
         book.clear()
         matcher.reset()
+        caseWatcher.reset()
+        modelLearner.reset()
         air.value = Air()
     }
 
@@ -471,6 +597,12 @@ class AccessoryEngine(
         const val PRACTICE_SAMPLES = 100
         const val SCAN_RETRY_MILLIS = 30_000L
         const val NEARBY_MILLIS = 30_000L
+
+        const val LID_SAVE_MILLIS = 8_000L
+
+        /** What is on disk may change while we compare. Then being a moment too early is better than waiting forever. */
+        const val STORAGE_MILLIS = 3_000L
+        const val CASE_WAIT_SETTLE_MILLIS = 1_500L
 
         /** Paging an unreachable accessory takes Android up to ten seconds. */
         const val CONNECT_MILLIS = 14_000L

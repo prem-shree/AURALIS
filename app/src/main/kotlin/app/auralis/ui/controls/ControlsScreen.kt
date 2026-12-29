@@ -7,7 +7,6 @@ package app.auralis.ui.controls
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,43 +14,30 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.auralis.R
 import app.auralis.background.label
+import app.auralis.designsystem.component.AuralisSheet
 import app.auralis.designsystem.component.Choice
 import app.auralis.designsystem.component.ChoiceBar
 import app.auralis.designsystem.component.ModeGlyph
@@ -63,8 +49,11 @@ import app.auralis.designsystem.component.RowNote
 import app.auralis.designsystem.component.SwitchRow
 import app.auralis.designsystem.component.Tone
 import app.auralis.designsystem.component.ValueRow
-import app.auralis.designsystem.icon.AuralisIcons
+import app.auralis.designsystem.component.switchable
+import app.auralis.designsystem.component.tappable
 import app.auralis.designsystem.theme.AuralisTheme
+import app.auralis.designsystem.theme.Space
+import app.auralis.designsystem.theme.settle
 import app.auralis.device.automation.GestureSensitivity
 import app.auralis.device.automation.ModeCycle
 import app.auralis.device.automation.PressAction
@@ -97,7 +86,6 @@ import app.auralis.ui.common.label
 import app.auralis.ui.common.modeOptions
 import app.auralis.ui.common.note
 import app.auralis.ui.common.standard
-import kotlinx.coroutines.launch
 
 @Composable
 fun ControlsScreen(ui: UiState, actions: Actions) {
@@ -132,44 +120,45 @@ private fun HoldPanel(ui: UiState, actions: Actions) {
     val current = state.settings[Setting.PressAndHold]
     ConfirmationHaptics(current)
     val assignment = current.target
-    val choices = listOf(
-        Choice(HoldAction.LISTENING_MODE, stringResource(R.string.hold_mode)),
-        Choice(HoldAction.VOICE_ASSISTANT, stringResource(R.string.hold_assistant)),
-    )
-    Panel(title = stringResource(R.string.hold_title)) {
-        Text(
-            stringResource(R.string.hold_text),
-            style = AuralisTheme.type.label,
-            color = AuralisTheme.colors.contentMuted,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp),
-        )
-        for (side in Side.entries) {
-            val isOverridden = ui.settings.presses.claimed.contains(PressKind.HOLD)
-            ChoiceBlock(
-                stringResource(if (side == Side.LEFT) R.string.left else R.string.right),
-                description = if (isOverridden) stringResource(R.string.hold_overridden) else null,
-            ) {
-                ChoiceBar(
-                    choices = choices,
-                    selected = assignment?.get(side),
-                    onSelect = { action ->
-                        // Both sides travel in one message, so the other one has to be repeated.
-                        val other = assignment?.get(side.other) ?: HoldAction.LISTENING_MODE
-                        actions.request(
-                            Setting.PressAndHold,
-                            if (side == Side.LEFT) HoldAssignment(left = action, right = other) else HoldAssignment(left = other, right = action),
-                        )
-                    },
-                    isEnabled = state.isReady,
-                )
+    val isOverridden = PressKind.HOLD in ui.settings.presses.claimed
+    Panel(title = stringResource(R.string.hold_title), text = stringResource(R.string.hold_text)) {
+        Column(Modifier.padding(horizontal = Space.inset, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+            for (side in Side.entries) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(side.label),
+                        style = AuralisTheme.type.bodyStrong,
+                        color = AuralisTheme.colors.content,
+                        // Both bars start on the same line, also with large text.
+                        modifier = Modifier.width(with(LocalDensity.current) { 56.sp.toDp() }),
+                    )
+                    HoldChoice(side, assignment, state.isReady) { actions.request(Setting.PressAndHold, it) }
+                }
             }
+            NoteLine(if (isOverridden) RowNote(stringResource(R.string.hold_overridden)) else current.note(Setting.PressAndHold, state.isReady))
         }
-        NoteLine(current.note(Setting.PressAndHold, state.isReady), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp))
         if (Feature.MODE_CYCLE in state.features) {
             RowDivider()
             CycleBlock(ui, actions)
         }
     }
+}
+
+@Composable
+private fun HoldChoice(side: Side, assignment: HoldAssignment?, isEnabled: Boolean, onChange: (HoldAssignment) -> Unit) {
+    ChoiceBar(
+        choices = listOf(
+            Choice(HoldAction.LISTENING_MODE, stringResource(R.string.hold_mode)),
+            Choice(HoldAction.VOICE_ASSISTANT, stringResource(R.string.hold_assistant)),
+        ),
+        selected = assignment?.get(side),
+        onSelect = { action ->
+            // Both sides travel in one message, so the other one has to be repeated.
+            val other = assignment?.get(side.other) ?: HoldAction.LISTENING_MODE
+            onChange(if (side == Side.LEFT) HoldAssignment(left = action, right = other) else HoldAssignment(left = other, right = action))
+        },
+        isEnabled = isEnabled,
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -197,18 +186,14 @@ private fun CycleBlock(ui: UiState, actions: Actions) {
 @Composable
 private fun CycleChip(mode: ListeningMode, label: String, isIn: Boolean, isEnabled: Boolean, onChange: (Boolean) -> Unit) {
     val colors = AuralisTheme.colors
-    val haptics = LocalHapticFeedback.current
-    val container by animateColorAsState(if (isIn) colors.accentSoft else colors.surfaceRaised, label = "container")
+    val container by animateColorAsState(if (isIn) colors.accentSoft else colors.surfaceRaised, settle(), label = "container")
+    val outline by animateColorAsState(if (isIn) colors.accent else colors.surfaceRaised, settle(), label = "outline")
     Row(
         Modifier
-            .heightIn(min = 48.dp)
-            .clip(AuralisTheme.controlShape)
+            .switchable(isIn, AuralisTheme.controlShape, isEnabled, Role.Checkbox, onChange)
+            .heightIn(min = Space.touch)
             .background(container)
-            .border(1.5.dp, if (isIn) colors.accent else colors.surfaceRaised, AuralisTheme.controlShape)
-            .toggleable(isIn, enabled = isEnabled, role = Role.Checkbox) {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                onChange(it)
-            }
+            .border(1.5.dp, outline, AuralisTheme.controlShape)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -222,20 +207,15 @@ private fun CycleChip(mode: ListeningMode, label: String, isIn: Boolean, isEnabl
 
 @Composable
 private fun PressPanel(presses: PressAssignments, hold: HoldAssignment?, onEdit: (PressKind, Side) -> Unit) {
-    Panel(title = stringResource(R.string.presses_title)) {
-        Text(
-            stringResource(R.string.presses_text),
-            style = AuralisTheme.type.label,
-            color = AuralisTheme.colors.contentMuted,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp),
-        )
-        PressKind.entries.forEachIndexed { index, kind ->
-            if (index > 0) RowDivider()
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(kind.label), style = AuralisTheme.type.bodyStrong, color = AuralisTheme.colors.content)
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (side in Side.entries) {
-                        PressCell(kind, side, presses, hold, Modifier.weight(1f).fillMaxHeight()) { onEdit(kind, side) }
+    Panel(title = stringResource(R.string.presses_title), text = stringResource(R.string.presses_text)) {
+        Column(Modifier.padding(horizontal = Space.inset, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            for (kind in PressKind.entries) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(kind.label), style = AuralisTheme.type.bodyStrong, color = AuralisTheme.colors.content)
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (side in Side.entries) {
+                            PressCell(kind, side, presses, hold, Modifier.weight(1f).fillMaxHeight()) { onEdit(kind, side) }
+                        }
                     }
                 }
             }
@@ -243,6 +223,7 @@ private fun PressPanel(presses: PressAssignments, hold: HoldAssignment?, onEdit:
     }
 }
 
+/** Marked with the letter that is also printed on the bud. */
 @Composable
 private fun PressCell(kind: PressKind, side: Side, presses: PressAssignments, hold: HoldAssignment?, modifier: Modifier, onClick: () -> Unit) {
     val colors = AuralisTheme.colors
@@ -250,72 +231,66 @@ private fun PressCell(kind: PressKind, side: Side, presses: PressAssignments, ho
     val isOwn = action != PressAction.STANDARD
     // Unchanged presses show what they do, not just that they are unchanged.
     val effect = if (isOwn) action else presses.resolve(StemPress(kind, side), hold)
-    val sideName = stringResource(if (side == Side.LEFT) R.string.left else R.string.right)
-    val description = "${stringResource(R.string.press_on_side, stringResource(kind.label), sideName)}: ${stringResource(effect.label)}"
+    val description = "${stringResource(R.string.press_on_side, stringResource(kind.label), stringResource(side.label))}: ${stringResource(effect.label)}"
+    val container by animateColorAsState(if (isOwn) colors.accentSoft else colors.surfaceRaised, settle(), label = "container")
     Row(
         modifier
-            .heightIn(min = 60.dp)
-            .clip(AuralisTheme.controlShape)
-            .background(if (isOwn) colors.accentSoft else colors.surfaceRaised)
-            .clickable(role = Role.Button, onClick = onClick)
+            .tappable(AuralisTheme.controlShape, onClick = onClick)
+            .heightIn(min = 52.dp)
+            .background(container)
             .semantics(mergeDescendants = true) { contentDescription = description }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(effect.icon, contentDescription = null, tint = if (isOwn) colors.accentText else colors.contentMuted, modifier = Modifier.size(20.dp))
-        Column(Modifier.weight(1f)) {
-            Text(sideName, style = AuralisTheme.type.caption, color = colors.contentMuted)
-            Text(stringResource(effect.label), style = AuralisTheme.type.label, color = colors.content)
+        Text(
+            stringResource(if (side == Side.LEFT) R.string.left_letter else R.string.right_letter),
+            style = AuralisTheme.type.bodyStrong,
+            color = if (isOwn) colors.accentText else colors.contentFaint,
+        )
+        Text(stringResource(effect.label), style = AuralisTheme.type.label, color = colors.content)
+    }
+}
+
+@Composable
+private fun PressSheet(kind: PressKind, side: Side, selected: PressAction, onSelect: (PressAction) -> Unit, onClose: () -> Unit) {
+    AuralisSheet(
+        title = stringResource(R.string.press_on_side, stringResource(kind.label), stringResource(side.label)),
+        onClosed = onClose,
+        modifier = Modifier.selectableGroup().testTag("press sheet"),
+    ) { close ->
+        PressAction.entries.forEach { action ->
+            RadioRow(
+                title = stringResource(action.label),
+                description = if (action == PressAction.STANDARD) stringResource(kind.standard) else null,
+                icon = action.icon,
+                isSelected = action == selected,
+                onSelect = {
+                    onSelect(action)
+                    close()
+                },
+            )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PressSheet(kind: PressKind, side: Side, selected: PressAction, onSelect: (PressAction) -> Unit, onClose: () -> Unit) {
-    val sheet = rememberBottomSheetState(initialValue = SheetValue.Hidden)
-    val scope = rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = AuralisTheme.colors.surface) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().selectableGroup().testTag("press sheet")) {
-            Text(
-                stringResource(R.string.press_on_side, stringResource(kind.label), stringResource(if (side == Side.LEFT) R.string.left else R.string.right)),
-                style = AuralisTheme.type.title,
-                color = AuralisTheme.colors.content,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() },
-            )
-            PressAction.entries.forEach { action ->
-                RadioRow(
-                    title = stringResource(action.label),
-                    description = if (action == PressAction.STANDARD) stringResource(kind.standard) else null,
-                    icon = action.icon,
-                    isSelected = action == selected,
-                    onSelect = {
-                        onSelect(action)
-                        scope.launch { sheet.hide() }.invokeOnCompletion { onClose() }
-                    },
-                )
-            }
-        }
-    }
-}
+private val Side.label: Int get() = if (this == Side.LEFT) R.string.left else R.string.right
 
 // Calls, gestures, timing
 
 @Composable
 private fun CallPanel(state: AccessoryState, actions: Actions) {
-    Panel {
-        val current = state.settings[Setting.Calls].target
+    Panel(title = stringResource(R.string.calls_title)) {
         AccessoryChoice(
             Setting.Calls,
-            stringResource(R.string.calls_title),
-            listOf(
+            title = null,
+            choices = listOf(
                 Choice(CallControls.PRESS_ONCE_TO_MUTE, stringResource(R.string.calls_once_mutes)),
                 Choice(CallControls.PRESS_ONCE_TO_HANG_UP, stringResource(R.string.calls_once_hangs_up)),
             ),
-            state,
-            actions,
-            description = when (current) {
+            state = state,
+            actions = actions,
+            description = when (state.settings[Setting.Calls].target) {
                 CallControls.PRESS_ONCE_TO_MUTE -> stringResource(R.string.calls_text_mute)
                 CallControls.PRESS_ONCE_TO_HANG_UP -> stringResource(R.string.calls_text_hang_up)
                 null -> null
@@ -332,7 +307,6 @@ private fun GesturePanel(ui: UiState, actions: Actions) {
         SwitchRow(
             title = stringResource(R.string.gestures_calls),
             description = stringResource(R.string.gestures_calls_text),
-            icon = AuralisIcons.Nod,
             isOn = wantsGestures && isPermitted,
             onChange = { wanted ->
                 if (wanted && !isPermitted) actions.ask(SystemRequest.PHONE_PERMISSION) else actions.change { it.copy(answersCallsByGesture = wanted) }
@@ -340,17 +314,7 @@ private fun GesturePanel(ui: UiState, actions: Actions) {
             note = if (isPermitted) null else RowNote(stringResource(R.string.gestures_permission), Tone.NEUTRAL),
         )
         RowDivider()
-        ChoiceBlock(stringResource(R.string.gestures_sensitivity), description = null) {
-            ChoiceBar(
-                choices = listOf(
-                    Choice(GestureSensitivity.LOW, stringResource(R.string.sensitivity_low)),
-                    Choice(GestureSensitivity.NORMAL, stringResource(R.string.sensitivity_normal)),
-                    Choice(GestureSensitivity.HIGH, stringResource(R.string.sensitivity_high)),
-                ),
-                selected = ui.settings.gestureSensitivity,
-                onSelect = { sensitivity -> actions.change { it.copy(gestureSensitivity = sensitivity) } },
-            )
-        }
+        ChoiceBlock(stringResource(R.string.gestures_sensitivity), description = null) { SensitivityBar(ui, actions) }
         RowDivider()
         ValueRow(
             title = stringResource(R.string.gestures_try),
@@ -360,6 +324,20 @@ private fun GesturePanel(ui: UiState, actions: Actions) {
             onClick = { actions.open(Route.PRACTICE) },
         )
     }
+}
+
+/** Also on the practice screen, where its effect can be watched. */
+@Composable
+internal fun SensitivityBar(ui: UiState, actions: Actions) {
+    ChoiceBar(
+        choices = listOf(
+            Choice(GestureSensitivity.LOW, stringResource(R.string.sensitivity_low)),
+            Choice(GestureSensitivity.NORMAL, stringResource(R.string.sensitivity_normal)),
+            Choice(GestureSensitivity.HIGH, stringResource(R.string.sensitivity_high)),
+        ),
+        selected = ui.settings.gestureSensitivity,
+        onSelect = { sensitivity -> actions.change { it.copy(gestureSensitivity = sensitivity) } },
+    )
 }
 
 @Composable

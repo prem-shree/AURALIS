@@ -16,12 +16,10 @@ import androidx.compose.ui.res.painterResource
 import app.auralis.designsystem.theme.AuralisTheme
 import app.auralis.designsystem.R
 
-/** Renders of the hardware, modelled for this project. See tools/artwork. */
+/** Renders of the buds, modelled for this project. See tools/artwork. The case is drawn by [CaseScene]. */
 enum class Hardware(@DrawableRes val image: Int, val aspectRatio: Float) {
     LEFT_BUD(R.drawable.bud_left, 0.75f),
     RIGHT_BUD(R.drawable.bud_right, 0.75f),
-    CASE_CLOSED(R.drawable.case_closed, 12 / 11f),
-    CASE_OPEN(R.drawable.case_open, 11 / 12f),
 }
 
 /**
@@ -40,7 +38,7 @@ fun HardwareImage(hardware: Hardware, description: String?, modifier: Modifier =
     )
 }
 
-private fun blendInto(background: Color, presence: Float): ColorMatrix {
+internal fun blendInto(background: Color, presence: Float): ColorMatrix {
     val rest = (1 - presence) * 255
     return ColorMatrix(
         floatArrayOf(

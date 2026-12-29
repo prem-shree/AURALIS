@@ -41,12 +41,12 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.NavHostController
 import app.auralis.R
 import app.auralis.data.AppSettings
 import app.auralis.data.ThemeChoice
 import app.auralis.designsystem.theme.AuralisTheme
 import app.auralis.graph
+import app.auralis.popup.CasePopupActivity
 import app.auralis.protocol.setting.Setting
 import app.auralis.ui.common.LocalClock
 import app.auralis.ui.diagnostics.ReportAction
@@ -95,13 +95,17 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(isDark) { followTheme(isDark) }
             LifecycleStartEffect(Unit) {
                 model.setWatching(true)
-                onStopOrDispose { model.setWatching(false) }
+                graph.screens.isAppVisible = true
+                onStopOrDispose {
+                    graph.screens.isAppVisible = false
+                    model.setWatching(false)
+                }
             }
             LifecycleResumeEffect(Unit) {
                 model.refresh()
                 onPauseOrDispose {}
             }
-            AuralisTheme(isDark, ui.settings.usesWallpaperColors) {
+            AuralisTheme(isDark, ui.settings.usesWallpaperColors, ui.settings.hasHaptics) {
                 CompositionLocalProvider(LocalClock provides graph.clock) { Content(ui) }
             }
         }
@@ -152,7 +156,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Hands requests from the screens to the engine, and to Android where only Android can help. */
-    private inner class ActivityActions(private val navigation: NavHostController) : Actions {
+    private inner class ActivityActions(private val navigator: Navigator) : Actions {
         override fun <T : Any> request(setting: Setting<T>, value: T) = model.request(setting, value)
         override fun change(transform: (AppSettings) -> AppSettings) = model.change(transform)
         override fun connect() = model.connect()
@@ -164,7 +168,8 @@ class MainActivity : ComponentActivity() {
         override fun startPractice() = model.startPractice()
         override fun stopPractice() = model.stopPractice()
         override fun ask(request: SystemRequest) = this@MainActivity.ask(request)
-        override fun open(destination: Route) = navigation.navigate(destination.name) { launchSingleTop = true }
+        override fun showPopup() = startActivity(CasePopupActivity.onRequest(this@MainActivity))
+        override fun open(destination: Route) = navigator.open(destination)
     }
 
     private fun ask(request: SystemRequest) {

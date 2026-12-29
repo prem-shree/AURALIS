@@ -42,10 +42,12 @@ data class AuralisType(
     val numeral: TextStyle,
     val headline: TextStyle,
     val title: TextStyle,
+    val section: TextStyle,
     val body: TextStyle,
     val bodyStrong: TextStyle,
     val label: TextStyle,
     val caption: TextStyle,
+    val dock: TextStyle,
 ) {
     companion object {
         private fun text(size: Int, line: Int, weight: Int, spacing: Double = 0.0) = TextStyle(
@@ -69,11 +71,13 @@ data class AuralisType(
             numeralLarge = dots(60, 62),
             numeral = dots(36, 40),
             headline = text(28, 34, 600, -0.6),
-            title = text(18, 24, 600, -0.2),
+            title = text(20, 26, 600, -0.3),
+            section = text(16, 22, 600, -0.1),
             body = text(15, 22, 400),
             bodyStrong = text(15, 22, 500),
             label = text(13, 18, 500),
             caption = text(12, 17, 400, 0.1),
+            dock = text(11, 14, 500, 0.1),
         )
     }
 }

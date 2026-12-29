@@ -5,6 +5,7 @@
 package app.auralis.background
 
 import android.app.PendingIntent
+import android.bluetooth.BluetoothDevice
 import android.companion.AssociationInfo
 import android.companion.CompanionDeviceService
 import android.companion.DevicePresenceEvent
@@ -13,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.core.content.IntentCompat
 import app.auralis.device.diagnostics.JournalCategory
 import app.auralis.graph
 import app.auralis.protocol.setting.ListeningMode
@@ -25,6 +27,10 @@ import app.auralis.protocol.setting.Setting
 class WakeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         context.graph.log.record(JournalCategory.STATE, "Woken by ${intent.action?.substringAfterLast('.')}")
+        if (intent.action == BluetoothDevice.ACTION_ACL_CONNECTED) {
+            IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                ?.let { context.graph.engine.onDeviceConnected(it.address) }
+        }
         context.graph.presenceMonitor.refresh()
     }
 }

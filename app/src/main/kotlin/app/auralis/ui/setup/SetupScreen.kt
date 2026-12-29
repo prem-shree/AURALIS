@@ -56,6 +56,7 @@ import app.auralis.designsystem.component.RadioRow
 import app.auralis.designsystem.component.RowDivider
 import app.auralis.designsystem.icon.AuralisIcons
 import app.auralis.designsystem.theme.AuralisTheme
+import app.auralis.designsystem.theme.Space
 import app.auralis.device.link.LinkState
 import app.auralis.device.link.Presence
 import app.auralis.ui.SystemRequest
@@ -125,7 +126,7 @@ fun SetupScreen(
                 title = stringResource(R.string.setup_companion_title),
                 text = stringResource(if (ui.phone.supportsCompanion) R.string.companion_text else R.string.companion_unsupported),
                 buttons = {
-                    if (ui.phone.supportsCompanion && !ui.phone.isCompanion) {
+                    if (ui.phone.canBecomeCompanion) {
                         AuralisButton(stringResource(R.string.companion_register), { onAsk(SystemRequest.COMPANION) })
                         AuralisButton(stringResource(R.string.action_skip), onFinish, kind = ButtonKind.SECONDARY)
                     } else {
@@ -186,15 +187,15 @@ private fun Welcome(onStart: () -> Unit) {
 @Composable
 private fun Page(title: String, text: String, buttons: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 20.dp)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = Space.page)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(Space.section)) {
                 Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(title, style = AuralisTheme.type.headline, color = AuralisTheme.colors.content, modifier = Modifier.semantics { heading() })
                     if (text.isNotEmpty()) Text(text, style = AuralisTheme.type.body, color = AuralisTheme.colors.contentMuted)
                 }
                 content()
             }
-            Row(Modifier.heightIn(min = 88.dp).padding(vertical = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { buttons() }
+            Row(Modifier.heightIn(min = 88.dp).padding(vertical = 20.dp), horizontalArrangement = Arrangement.spacedBy(Space.gap)) { buttons() }
         }
     }
 }

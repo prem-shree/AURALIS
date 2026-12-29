@@ -87,6 +87,8 @@
     <string name="battery">Battery</string>
     <string name="left">Left</string>
     <string name="right">Right</string>
+    <string name="left_letter">L</string>
+    <string name="right_letter">R</string>
     <string name="case_label">Case</string>
     <string name="single_label">Headphones</string>
     <string name="percent">%1$d %%</string>
@@ -94,7 +96,7 @@
     <string name="battery_unknown">No reading yet</string>
     <string name="battery_live">Live</string>
     <string name="battery_nearby">From broadcast</string>
-    <string name="battery_rounded">Rounded to 10 %%</string>
+    <string name="battery_rounded">Rounded to 10 %</string>
     <string name="battery_charging">Charging</string>
     <string name="battery_now">Just now</string>
     <plurals name="battery_minutes_ago">
@@ -139,19 +141,20 @@
     <string name="adaptive_middle">Balanced</string>
     <string name="conversation">Conversation awareness</string>
     <string name="conversation_text">When you start talking, your AirPods let voices through.</string>
+    <string name="conversation_switch">Notice when I talk</string>
     <string name="conversation_reaction">Meanwhile, this phone should</string>
     <string name="conversation_lower">Lower volume</string>
     <string name="conversation_pause">Pause</string>
     <string name="conversation_nothing">Do nothing</string>
     <string name="conversation_volume">Volume while you talk</string>
-    <string name="conversation_volume_value">%1$d %% of the current volume</string>
+    <string name="conversation_volume_text">Compared with the volume before.</string>
     <string name="one_bud">Cancellation with one AirPod</string>
     <string name="one_bud_text">Keeps noise cancellation on while you wear a single bud.</string>
 
     <!-- Controls -->
     <string name="hold_title">Press and hold</string>
-    <string name="hold_text">Your AirPods do this themselves, also without this phone.</string>
-    <string name="hold_mode">Listening mode</string>
+    <string name="hold_text">Works on its own, even without this phone.</string>
+    <string name="hold_mode">Switch mode</string>
     <string name="hold_assistant">Assistant</string>
     <string name="hold_overridden">Replaced by your own setting below</string>
     <string name="cycle_title">Modes to step through</string>
@@ -228,6 +231,7 @@
     <string name="tone_volume_text">Loudness of the chimes your AirPods play.</string>
     <string name="equalizer">Equalizer</string>
     <string name="equalizer_text">Stored in your AirPods and active on every device.</string>
+    <string name="equalizer_switch">Use the equalizer</string>
     <string name="equalizer_low">Bass</string>
     <string name="equalizer_mid">Mids</string>
     <string name="equalizer_high">Treble</string>
@@ -250,36 +254,40 @@
     <string name="rename_too_long">Too long for your AirPods</string>
     <string name="device_model">Model</string>
     <string name="device_model_number">Model number</string>
+    <string name="home_firmware">Firmware %1$s</string>
     <string name="device_firmware">Firmware</string>
     <string name="device_firmware_pending">Update waiting</string>
     <string name="device_firmware_text">Updates install by themselves from an Apple device nearby. Android cannot start them.</string>
-    <string name="device_serial">Serial number</string>
-    <string name="device_serial_left">Serial number, left</string>
-    <string name="device_serial_right">Serial number, right</string>
-    <string name="device_serial_hidden">Tap to show</string>
+    <string name="device_serials">Serial numbers</string>
+    <string name="device_serials_show">Show</string>
+    <string name="device_serials_hide">Hide</string>
+    <string name="device_serial_set">AirPods</string>
     <string name="device_unknown">Unknown</string>
     <string name="connection_title">Connection</string>
     <string name="link_pause">Release the control channel</string>
     <string name="link_pause_text">Lets another AirPods app use it until your AirPods reconnect.</string>
     <string name="companion_title">Companion app</string>
-    <string name="companion_text">Registers Auralis with Android, so it starts when your AirPods connect and may rename them in the system.</string>
-    <string name="companion_active">Registered. Auralis starts when your AirPods connect.</string>
+    <string name="companion_text">Registers Auralis with Android. It then starts when your AirPods connect, may open the connection popup over other apps, and renames your AirPods in the system too.</string>
+    <string name="companion_active">Registered. Auralis starts when your AirPods connect and may open its popup over other apps.</string>
     <string name="companion_unsupported">This phone does not support companion apps.</string>
     <string name="companion_failed">Android did not complete the registration.</string>
     <string name="companion_register">Register</string>
     <string name="notifications_title">Notifications</string>
+    <string name="notifications_allow">Allow notifications</string>
     <string name="notifications_off">Off. Battery and mode are not shown in the notification shade.</string>
     <string name="low_battery_alert">Low battery warning</string>
     <string name="low_battery_alert_text">At 20 % and again at 10 %.</string>
-    <string name="appearance_title">Appearance</string>
+    <string name="appearance_title">Look and feel</string>
     <string name="theme">Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="wallpaper_colors">Wallpaper colours</string>
     <string name="wallpaper_colors_text">Replaces the amber accent.</string>
+    <string name="accessory_title">Change AirPods</string>
     <string name="switch_accessory">Choose other AirPods</string>
     <string name="forget">Forget these AirPods</string>
+    <string name="action_forget">Forget</string>
     <string name="forget_text">Removes them from Auralis. They stay paired with your phone.</string>
     <string name="about_title">About</string>
     <string name="about_version">Version</string>
@@ -403,7 +411,37 @@
     <!-- Licences -->
     <string name="licenses_intro">Auralis is free software under the GNU General Public License, version 3. You may use, study, share and change it. It comes without any warranty.</string>
 
+    <!-- Connection popup -->
+    <string name="popup_connecting">Connecting</string>
+    <string name="popup_connected">Connected</string>
+    <string name="popup_reconnecting">Reconnecting</string>
+    <string name="popup_disconnected">Disconnected</string>
+    <string name="popup_not_connected">Not connected</string>
+    <string name="popup_no_battery">Battery information is not available yet.</string>
+    <string name="popup_case_opened">Case opened</string>
+    <string name="popup_case_opened_unverified">A case of this model opened nearby</string>
+    <string name="popup_noticed_by_connection">Noticed by its connection</string>
+    <string name="popup_on_request">Current state</string>
+    <string name="popup_open_app">Open Auralis</string>
+    <string name="popup_close">Close</string>
+    <string name="popup_case">Charging case</string>
+    <string name="popup_lid_open">Charging case, open</string>
+    <string name="popup_title">Connection popup</string>
+    <string name="popup_setting">Show when the case is opened</string>
+    <string name="popup_setting_text">Battery and connection at a glance, as soon as a bud reports an open lid.</string>
+    <string name="popup_setting_connection">Also when your AirPods connect</string>
+    <string name="popup_setting_connection_text">For connections without such a report. The popup then says so.</string>
+    <string name="popup_as_notification">Shown as a notification</string>
+    <string name="popup_as_notification_text">Only companion apps may open a popup over other apps. Tap to register Auralis.</string>
+    <string name="popup_old_android">On Android %1$s this works only while Auralis is on screen.</string>
+    <string name="popup_show_now">Show it now</string>
+    <string name="popup_show_now_text">With the current state of your AirPods.</string>
+    <string name="haptics">Haptic feedback</string>
+    <string name="haptics_text">Light ticks for buttons, switches, sliders and connections. They also follow Android\'s own touch feedback setting.</string>
+
     <!-- Outside the app -->
+    <string name="channel_case">Opened case</string>
+    <string name="channel_case_description">Battery and connection when the case is opened and the popup cannot be shown</string>
     <string name="channel_link">Connection</string>
     <string name="channel_link_description">Battery and listening mode while your AirPods are connected</string>
     <string name="channel_battery">Low battery</string>

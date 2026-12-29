@@ -159,7 +159,7 @@ class MainFlowTest {
     fun `an accessory switch only stays on when it was not refused`() {
         app.connectAccessory { refusedControls += ControlId.CONVERSATION_AWARENESS }
         inDock("Noise").performClick()
-        val row = { compose.onNode(hasText("Conversation awareness") and isToggleable()) }
+        val row = { compose.onNode(hasText("Notice when I talk") and isToggleable()) }
         row().performScrollTo().assertIsOff().performClick()
         advance(100)
         row().assertIsOn()
@@ -229,7 +229,7 @@ class MainFlowTest {
         compose.onNodeWithText("Equalizer").assertDoesNotExist()
         app.surroundings.accessory.pushEqualizer(enabled = true, low = 60, mid = 50, high = 40)
         advance()
-        switch("Equalizer").assertIsOn()
+        switch("Use the equalizer").assertIsOn()
         compose.onNodeWithText("Bass").assertExists()
     }
 

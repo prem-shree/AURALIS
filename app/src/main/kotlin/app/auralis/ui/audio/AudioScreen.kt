@@ -38,9 +38,9 @@ import app.auralis.ui.common.AccessorySlider
 import app.auralis.ui.common.AccessorySwitch
 import app.auralis.ui.common.ChoiceBlock
 import app.auralis.ui.common.ConfirmationHaptics
+import app.auralis.ui.common.LabelledSlider
 import app.auralis.ui.common.NeedsConnection
 import app.auralis.ui.common.Screen
-import app.auralis.ui.common.SliderWithValue
 import app.auralis.ui.common.note
 
 @Composable
@@ -52,22 +52,6 @@ fun AudioScreen(ui: UiState, actions: Actions) {
         if (Feature.EAR_DETECTION in features) EarPanel(ui, actions)
         if (Feature.EQUALIZER in features) EqualizerPanel(state, actions)
         SoundPanel(state, actions)
-        if (Feature.MICROPHONE_SELECTION in features) {
-            Panel {
-                AccessoryChoice(
-                    Setting.Microphone,
-                    stringResource(R.string.microphone),
-                    listOf(
-                        Choice(MicrophoneMode.AUTOMATIC, stringResource(R.string.microphone_auto)),
-                        Choice(MicrophoneMode.ALWAYS_LEFT, stringResource(R.string.microphone_left)),
-                        Choice(MicrophoneMode.ALWAYS_RIGHT, stringResource(R.string.microphone_right)),
-                    ),
-                    state,
-                    actions,
-                    description = stringResource(R.string.microphone_text),
-                )
-            }
-        }
         Notice(
             title = stringResource(R.string.unavailable_title),
             text = stringResource(R.string.unavailable_text),
@@ -113,23 +97,41 @@ private fun EarPanel(ui: UiState, actions: Actions) {
 
 @Composable
 private fun SoundPanel(state: AccessoryState, actions: Actions) {
-    val hasPersonalized = Feature.PERSONALIZED_VOLUME in state.features
-    val hasTone = Feature.TONE_VOLUME in state.features
-    if (!hasPersonalized && !hasTone) return
-    Panel(title = stringResource(R.string.sound_title)) {
-        if (hasPersonalized) {
+    val rows = buildList<@Composable () -> Unit> {
+        if (Feature.PERSONALIZED_VOLUME in state.features) add {
             AccessorySwitch(Setting.PersonalizedVolume, stringResource(R.string.personalized_volume), state, actions, description = stringResource(R.string.personalized_volume_text))
         }
-        if (hasPersonalized && hasTone) RowDivider()
-        if (hasTone) {
+        if (Feature.TONE_VOLUME in state.features) add {
             AccessorySlider(
                 Setting.ToneVolume,
                 stringResource(R.string.tone_volume),
                 state,
                 actions,
+                label = stringResource(R.string.tone_volume),
                 description = stringResource(R.string.tone_volume_text),
                 range = Setting.TONE_VOLUME_RANGE,
             )
+        }
+        if (Feature.MICROPHONE_SELECTION in state.features) add {
+            AccessoryChoice(
+                Setting.Microphone,
+                stringResource(R.string.microphone),
+                listOf(
+                    Choice(MicrophoneMode.AUTOMATIC, stringResource(R.string.microphone_auto)),
+                    Choice(MicrophoneMode.ALWAYS_LEFT, stringResource(R.string.microphone_left)),
+                    Choice(MicrophoneMode.ALWAYS_RIGHT, stringResource(R.string.microphone_right)),
+                ),
+                state,
+                actions,
+                description = stringResource(R.string.microphone_text),
+            )
+        }
+    }
+    if (rows.isEmpty()) return
+    Panel(title = stringResource(R.string.sound_title)) {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) RowDivider()
+            row()
         }
     }
 }
@@ -140,10 +142,9 @@ private fun EqualizerPanel(state: AccessoryState, actions: Actions) {
     ConfirmationHaptics(current)
     val reported = current.target ?: Equalizer.NEUTRAL
     var draft by remember(reported) { mutableStateOf(reported) }
-    Panel(title = stringResource(R.string.equalizer)) {
+    Panel(title = stringResource(R.string.equalizer), text = stringResource(R.string.equalizer_text)) {
         SwitchRow(
-            title = stringResource(R.string.equalizer),
-            description = stringResource(R.string.equalizer_text),
+            title = stringResource(R.string.equalizer_switch),
             isOn = reported.enabled,
             onChange = { actions.request(Setting.Eq, reported.copy(enabled = it)) },
             note = current.note(Setting.Eq, state.isReady),
@@ -162,10 +163,6 @@ private fun EqualizerPanel(state: AccessoryState, actions: Actions) {
 @Composable
 private fun Band(title: Int, value: Int, onChange: (Int) -> Unit, onFinish: () -> Unit) {
     val label = stringResource(title)
-    ChoiceBlock(label, description = null) {
-        SliderWithValue(
-            value, onChange, onFinish, label, 0..100, 5,
-            valueText = { if (it == 50) stringResource(R.string.equalizer_neutral) else "%+d".format(it - 50) },
-        )
-    }
+    val spoken = if (value == 50) stringResource(R.string.equalizer_neutral) else "%+d".format(value - 50)
+    ChoiceBlock(label, description = null, value = spoken) { LabelledSlider(value, onChange, onFinish, label, 0..100, 5, spoken) }
 }

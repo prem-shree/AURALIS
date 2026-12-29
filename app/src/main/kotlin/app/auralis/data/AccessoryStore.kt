@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.auralis.device.battery.BatteryLevel
 import app.auralis.device.battery.BatterySource
@@ -27,8 +28,13 @@ data class ChosenAccessory(
     val name: String,
     val modelNumber: String? = null,
     val firmware: String? = null,
+    /** Learned from broadcasts, see [app.auralis.device.encounter.ModelLearner]. Less certain than [model]. */
+    val broadcastModel: AirPodsModel? = null,
 ) {
     val model: AirPodsModel? get() = modelNumber?.let(AirPodsModel::ofModelNumber)
+
+    /** Good enough to decide which cases to wait for, but nothing else. */
+    val caseModel: AirPodsModel? get() = model ?: broadcastModel
 
     /** Address and name are personal data; keep them out of logs. */
     override fun toString(): String = "ChosenAccessory(model=$modelNumber, firmware=$firmware)"
@@ -45,7 +51,7 @@ class AccessoryStore(private val store: DataStore<Preferences>, private val seal
     private val data: Flow<Preferences> = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
 
     val chosen: Flow<ChosenAccessory?> = data.map { stored ->
-        stored[ADDRESS]?.let { ChosenAccessory(it, stored[NAME].orEmpty(), stored[MODEL], stored[FIRMWARE]) }
+        stored[ADDRESS]?.let { ChosenAccessory(it, stored[NAME].orEmpty(), stored[MODEL], stored[FIRMWARE], modelNamed(stored[BROADCAST_MODEL])) }
     }.distinctUntilChanged()
 
     val keys: Flow<ProximityKeys?> = data.map { it[IDENTITY_KEY] to it[ENCRYPTION_KEY] }
@@ -67,6 +73,9 @@ class AccessoryStore(private val store: DataStore<Preferences>, private val seal
     /** Build of Android on which the control channel last opened. */
     val workedOnBuild: Flow<String?> = data.map { it[WORKED_ON_BUILD] }.distinctUntilChanged()
 
+    /** When a bud last reported an open lid, so that a restarted process does not greet the same opening again. */
+    val lidOpenAt: Flow<Long?> = data.map { it[LID_OPEN_AT] }.distinctUntilChanged()
+
     /** Choosing another accessory drops everything known about the previous one. */
     suspend fun choose(address: String, name: String) = edit {
         if (it[ADDRESS] != address) forgetAccessory(it)
@@ -82,6 +91,11 @@ class AccessoryStore(private val store: DataStore<Preferences>, private val seal
         it[MODEL] = modelNumber
         if (firmware != null) it[FIRMWARE] = firmware
     }
+
+    suspend fun learnFromBroadcast(model: AirPodsModel) = edit { if (it[ADDRESS] != null) it[BROADCAST_MODEL] = model.name }
+
+    /** @param at null once the case was seen to be closed */
+    suspend fun saveLidOpenAt(at: Long?) = edit { if (at == null) it.remove(LID_OPEN_AT) else if (it[ADDRESS] != null) it[LID_OPEN_AT] = at }
 
     suspend fun saveKeys(keys: ProximityKeys) = edit { stored ->
         if (stored[ADDRESS] == null) return@edit
@@ -108,6 +122,8 @@ class AccessoryStore(private val store: DataStore<Preferences>, private val seal
 
     private fun forgetAccessory(stored: MutablePreferences) = ACCESSORY_KEYS.forEach { stored.remove(it) }
 
+    private fun modelNamed(name: String?): AirPodsModel? = AirPodsModel.entries.find { it.name == name }
+
     private fun readLevel(entry: String): BatteryLevel? {
         val parts = entry.split('/')
         val percent = parts.getOrNull(0)?.toIntOrNull()?.takeIf { it in 0..100 } ?: return null
@@ -121,6 +137,8 @@ class AccessoryStore(private val store: DataStore<Preferences>, private val seal
         val NAME = stringPreferencesKey("name")
         val MODEL = stringPreferencesKey("model")
         val FIRMWARE = stringPreferencesKey("firmware")
+        val BROADCAST_MODEL = stringPreferencesKey("broadcast_model")
+        val LID_OPEN_AT = longPreferencesKey("lid_open_at")
         val IDENTITY_KEY = stringPreferencesKey("identity_key")
         val ENCRYPTION_KEY = stringPreferencesKey("encryption_key")
         val BATTERY_LEFT = stringPreferencesKey("battery_left")
@@ -129,7 +147,7 @@ class AccessoryStore(private val store: DataStore<Preferences>, private val seal
         val BATTERY_SINGLE = stringPreferencesKey("battery_single")
 
         val ACCESSORY_KEYS = listOf(
-            ADDRESS, NAME, MODEL, FIRMWARE, IDENTITY_KEY, ENCRYPTION_KEY,
+            ADDRESS, NAME, MODEL, FIRMWARE, BROADCAST_MODEL, LID_OPEN_AT, IDENTITY_KEY, ENCRYPTION_KEY,
             BATTERY_LEFT, BATTERY_RIGHT, BATTERY_CASE, BATTERY_SINGLE,
         )
 

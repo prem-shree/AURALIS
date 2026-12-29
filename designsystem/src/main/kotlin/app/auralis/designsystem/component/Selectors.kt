@@ -8,25 +8,31 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
@@ -34,9 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -45,23 +49,28 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
+import app.auralis.designsystem.haptic.Haptic
+import app.auralis.designsystem.haptic.LocalHaptics
 import app.auralis.designsystem.theme.AuralisTheme
 import app.auralis.designsystem.theme.LocalReducedMotion
 import app.auralis.designsystem.theme.settle
+import kotlin.math.exp
 import kotlin.math.roundToInt
 
 @Immutable
@@ -85,7 +94,6 @@ fun <T> GlyphSelector(
     isEnabled: Boolean = true,
 ) {
     val colors = AuralisTheme.colors
-    val haptics = LocalHapticFeedback.current
     BoxWithConstraints(modifier.fillMaxWidth().selectableGroup()) {
         // "Transparency" needs its room, and more of it with large text.
         val fitsOneRow = maxWidth / options.size >= 82.dp * LocalDensity.current.fontScale
@@ -110,12 +118,8 @@ fun <T> GlyphSelector(
                             Modifier
                                 .width(cellWidth)
                                 .height(cellHeight)
-                                .clip(AuralisTheme.controlShape)
-                                .background(if (isSelected) colors.surfaceRaised.copy(alpha = 0f) else colors.surfaceRaised.copy(alpha = 0.55f))
-                                .selectable(isSelected, enabled = isEnabled, role = Role.RadioButton) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    onSelect(option.value)
-                                }
+                                .pickable(isSelected, AuralisTheme.controlShape, isEnabled) { onSelect(option.value) }
+                                .background(if (isSelected) Color.Transparent else colors.surfaceRaised.copy(alpha = 0.55f))
                                 .alpha(if (isEnabled) 1f else 0.45f)
                                 .padding(horizontal = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -180,7 +184,6 @@ fun <T> ChoiceBar(
     isEnabled: Boolean = true,
 ) {
     val colors = AuralisTheme.colors
-    val haptics = LocalHapticFeedback.current
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -189,44 +192,57 @@ fun <T> ChoiceBar(
             .padding(4.dp)
             .selectableGroup(),
     ) {
+        val gap = 2.dp
+        val cellWidth = (maxWidth - gap * (choices.size - 1)) / choices.size
         val longest = choices.maxOf { it.label.length }
-        val isStacked = maxWidth / choices.size < (longest * 7.4f * LocalDensity.current.fontScale + 20).dp
+        val isStacked = cellWidth < (longest * 7.2f * LocalDensity.current.fontScale + 18).dp
+        val index = choices.indexOfFirst { it.value == selected }
+
         @Composable
-        fun cell(choice: Choice<T>, cellModifier: Modifier) {
+        fun Cell(choice: Choice<T>, cellModifier: Modifier) {
             val isSelected = choice.value == selected
-            val background by animateColorAsState(if (isSelected) colors.accentSoft else colors.surfaceRaised, settle(), label = "background")
+            val tint by animateColorAsState(if (isSelected) colors.content else colors.contentMuted, settle(), label = "tint")
             Box(
                 cellModifier
                     .heightIn(min = 44.dp)
-                    .clip(AuralisTheme.insetShape)
-                    .background(background)
-                    .then(if (isSelected) Modifier.border(1.5.dp, colors.accent, AuralisTheme.insetShape) else Modifier)
-                    .selectable(isSelected, enabled = isEnabled, role = Role.RadioButton) {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onSelect(choice.value)
-                    }
+                    .then(if (isSelected && isStacked) Modifier.thumb(isEnabled) else Modifier)
+                    .pickable(isSelected, AuralisTheme.insetShape, isEnabled) { onSelect(choice.value) }
                     .alpha(if (isEnabled) 1f else 0.45f)
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    choice.label,
-                    style = AuralisTheme.type.label,
-                    color = if (isSelected) colors.content else colors.contentMuted,
-                    textAlign = TextAlign.Center,
-                )
+                Text(choice.label, style = AuralisTheme.type.label, color = tint, textAlign = TextAlign.Center)
             }
         }
+
         if (isStacked) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { choices.forEach { cell(it, Modifier.fillMaxWidth()) } }
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) { choices.forEach { Cell(it, Modifier.fillMaxWidth()) } }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { choices.forEach { cell(it, Modifier.weight(1f)) } }
+            if (index >= 0) {
+                val x by animateDpAsState((cellWidth + gap) * index, settle(), label = "thumb")
+                Box(Modifier.matchParentSize()) {
+                    Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }.width(cellWidth).fillMaxHeight().thumb(isEnabled))
+                }
+            }
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                choices.forEach { Cell(it, Modifier.weight(1f).fillMaxHeight()) }
+            }
         }
     }
 }
 
+/** Marks what is selected, the same way everywhere. */
+@Composable
+private fun Modifier.thumb(isEnabled: Boolean): Modifier {
+    val colors = AuralisTheme.colors
+    return alpha(if (isEnabled) 1f else 0.45f)
+        .clip(AuralisTheme.insetShape)
+        .background(colors.accentSoft)
+        .border(1.5.dp, colors.accent, AuralisTheme.insetShape)
+}
+
 /**
- * Slider with a track of dots.
+ * Slider with a track of dots. The dots swell around the finger.
  *
  * @param onFinish called once with the final position; use it for anything that is sent out
  */
@@ -244,48 +260,80 @@ fun DotSlider(
     isEnabled: Boolean = true,
 ) {
     val colors = AuralisTheme.colors
-    val haptics = LocalHapticFeedback.current
-    var lastTick by remember { mutableIntStateOf(value) }
-    val stops = (range.last - range.first) / step
+    val haptics = LocalHaptics.current
+    val span = range.last - range.first
     val state = remember(range, step) {
         SliderState(
             value = value.toFloat(),
-            steps = if (step == 1) 0 else (stops - 1).coerceAtLeast(0),
+            steps = if (step == 1) 0 else (span / step - 1).coerceAtLeast(0),
             trackRange = range.first.toFloat()..range.last.toFloat(),
         )
     }
     state.value = value.toFloat()
+    val source = remember { MutableInteractionSource() }
+    val isPressed by source.collectIsPressedAsState()
+    val isDragged by source.collectIsDraggedAsState()
+    val grip by animateFloatAsState(if (isPressed || isDragged) 1f else 0f, settle(), label = "grip")
+    // Ten marks along the way, whatever the range, so that a sweep is a few ticks and not a buzz.
+    fun mark(at: Int) = (at - range.first) * 10 / span.coerceAtLeast(1)
     Slider(
         state = state,
         onValueChange = {
-            val next = range.first + ((it - range.first) / step).roundToInt() * step
-            if (next / 5 != lastTick / 5) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-            lastTick = next
-            onChange(next.coerceIn(range))
+            val next = (range.first + ((it - range.first) / step).roundToInt() * step).coerceIn(range)
+            if (next != value) {
+                when {
+                    next == range.first || next == range.last -> haptics.play(Haptic.SELECT)
+                    mark(next) != mark(value) -> haptics.play(Haptic.STEP)
+                }
+                onChange(next)
+            }
         },
         onValueChangeFinished = onFinish,
         enabled = isEnabled,
-        modifier = modifier.semantics {
+        interactionSource = source,
+        modifier = modifier.reachOut(THUMB_WIDTH / 2 - DOT_RADIUS).semantics {
             contentDescription = label
             stateDescription = valueText(value)
         },
         thumb = {
-            Box(Modifier.width(22.dp).height(36.dp).background(if (isEnabled) colors.accent else colors.contentFaint, AuralisTheme.insetShape))
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        // Scaled instead of resized: the track must not move.
+                        scaleX = 1f + 0.18f * grip
+                        scaleY = 1f + 0.12f * grip
+                    }
+                    .width(THUMB_WIDTH)
+                    .height(36.dp)
+                    .background(if (isEnabled) colors.accent else colors.contentFaint, CircleShape),
+            )
         },
         track = {
             val fraction = it.coercedValueAsFraction
             Canvas(Modifier.fillMaxWidth().height(24.dp)) {
-                val dots = 25
+                val dots = 27
                 repeat(dots) { index ->
                     val at = index / (dots - 1f)
                     val isLit = at <= fraction
+                    val distance = (at - fraction) * 11f
+                    val swell = grip * 1.7f * exp(-distance * distance)
                     drawCircle(
                         color = if (isLit && isEnabled) colors.accent else colors.contentFaint,
-                        radius = (if (isLit) 2.9f else 1.7f).dp.toPx(),
+                        radius = ((if (isLit) DOT_RADIUS else 1.6.dp) + swell.dp).toPx(),
                         center = Offset(size.width * at, size.height / 2),
                     )
                 }
             }
         },
     )
+}
+
+private val THUMB_WIDTH = 20.dp
+private val DOT_RADIUS = 2.7.dp
+
+/** Extends over both sides, so that the first and the last dot stand on the edges of the text. */
+private fun Modifier.reachOut(by: Dp): Modifier = layout { measurable, constraints ->
+    val extra = by.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = extra * 2))
+    layout(placeable.width - extra * 2, placeable.height) { placeable.place(-extra, 0) }
 }

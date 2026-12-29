@@ -4,6 +4,9 @@
  */
 package app.auralis.engine
 
+import android.app.KeyguardManager
+import androidx.core.content.getSystemService
+import app.auralis.SimulatedCase
 import app.auralis.TestApplication
 import app.auralis.bluetooth.scan.Broadcast
 import app.auralis.bluetooth.scan.ScanPace
@@ -12,6 +15,8 @@ import app.auralis.data.ThemeChoice
 import app.auralis.device.automation.PressAction
 import app.auralis.device.automation.PressAssignments
 import app.auralis.device.battery.BatterySource
+import app.auralis.device.encounter.Encounter
+import app.auralis.device.encounter.EncounterCause
 import app.auralis.device.link.LinkState
 import app.auralis.device.link.Presence
 import app.auralis.device.model.AirPodsModel
@@ -19,6 +24,7 @@ import app.auralis.device.session.LinkFailure
 import app.auralis.device.session.SettingState
 import app.auralis.device.session.TransportException
 import app.auralis.device.testing.SimulatedAirPods
+import app.auralis.moveLid
 import app.auralis.protocol.AacpPacket
 import app.auralis.protocol.ControlId
 import app.auralis.protocol.Opcode
@@ -27,9 +33,11 @@ import app.auralis.protocol.message.ChargeState
 import app.auralis.protocol.message.Placement
 import app.auralis.protocol.message.PressKind
 import app.auralis.protocol.message.Side
+import app.auralis.protocol.proximity.LidState
 import app.auralis.protocol.setting.ListeningMode
 import app.auralis.protocol.setting.Setting
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,6 +47,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /** The whole engine with storage and automations, against a simulated accessory. */
 @RunWith(RobolectricTestRunner::class)
@@ -212,6 +221,167 @@ class AccessoryEngineTest {
         assertEquals(0, app.surroundings.activeScans)
     }
 
+    // The case
+
+    private val encounters = mutableListOf<Encounter>()
+
+    /**
+     * Chosen, set up and out of reach, with somebody looking at the screen, so that scanning is on.
+     * The phone counts as locked, which keeps the popup from dealing with the encounters.
+     */
+    private fun awaitCase(modelNumber: String? = null) {
+        shadowOf(app.getSystemService<KeyguardManager>()).setKeyguardLocked(true)
+        app.graph.scope.launch { engine.encounters.toList(encounters) }
+        engine.updateSettings { it.copy(hasFinishedSetup = true) }
+        engine.choose(TestApplication.ADDRESS, "Test AirPods")
+        if (modelNumber != null) stored { app.graph.accessories.learn("Test AirPods", modelNumber, null) }
+        engine.watch()
+        app.advance(60_000)
+    }
+
+    @Test
+    fun `an opened case is offered until it is settled, and again after it was closed`() {
+        awaitCase()
+        app.moveLid(isOpen = true)
+        app.advance(500)
+        app.moveLid(isOpen = true)
+        assertEquals(EncounterCause.LID_OPENED, encounters.first().cause)
+        assertEquals("the same one twice", 1, encounters.map { it.id }.toSet().size)
+        assertEquals(2, encounters.size)
+        assertEquals(LidState.OPEN, state.lid)
+        assertNotNull(engine.opening.value)
+
+        engine.settle(encounters.first())
+        repeat(5) {
+            app.advance(2_000)
+            app.moveLid(isOpen = true)
+        }
+        assertEquals(2, encounters.size)
+
+        app.advance(1_000)
+        app.moveLid(isOpen = false)
+        assertEquals(LidState.CLOSED, state.lid)
+        assertNull(engine.opening.value)
+        app.advance(1_000)
+        app.moveLid(isOpen = true)
+        assertEquals("a new one", 2, encounters.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun `levels in the popup are those of the broadcast`() {
+        awaitCase()
+        app.moveLid(isOpen = true)
+        assertEquals(listOf(90, 80, 60), with(state.battery) { listOf(left, right, case).map { it!!.percent } })
+        assertEquals(Placement.IN_CASE, state.wear?.left)
+    }
+
+    @Test
+    fun `a case of another model is somebody else's`() {
+        awaitCase(modelNumber = "A3055")
+        app.moveLid(isOpen = true, modelId = AirPodsModel.AIRPODS_PRO_2.broadcastId)
+        assertTrue(encounters.isEmpty())
+        app.moveLid(isOpen = true)
+        assertEquals(1, encounters.size)
+        assertFalse("without keys it stays a guess", encounters.single().isVerified)
+    }
+
+    @Test
+    fun `once the keys are known, only the user's own case counts`() {
+        app.connectAccessory()
+        app.advance(6_000)
+        app.surroundings.presence.value = Presence.AWAY
+        app.advance(60_000)
+        awaitCase()
+        app.moveLid(isOpen = true)
+        assertTrue("same model, right next to the phone, but not signed", encounters.isEmpty())
+        app.surroundings.broadcasts.tryEmit(SimulatedCase.broadcast(isOpen = true, address = SimulatedCase.signedAddress(ByteArray(16) { 0x11 })))
+        app.advance()
+        assertTrue(encounters.single().isVerified)
+    }
+
+    @Test
+    fun `putting the buds back does not count as opening the case`() {
+        app.graph.scope.launch { engine.encounters.toList(encounters) }
+        app.connectAccessory { silenceKeys() }
+        app.advance(600_000)
+        encounters.clear()
+        engine.watch()
+        app.advance(6_000)
+        app.moveLid(isOpen = true)
+        assertEquals(LidState.OPEN, state.lid)
+        assertTrue(encounters.isEmpty())
+    }
+
+    @Test
+    fun `an arrival nobody saw coming is an encounter without a claim about the case`() {
+        awaitCase()
+        app.surroundings.presence.value = Presence.HERE
+        app.advance(3_000)
+        assertEquals(listOf(EncounterCause.CONNECTED), encounters.map { it.cause })
+        assertNull(engine.opening.value)
+    }
+
+    @Test
+    fun `Android waits for the case exactly while the accessory is away and the popup is wanted`() {
+        val waits = app.surroundings.caseWaits
+        awaitCase()
+        assertEquals("any model, as long as nothing is known", CaseWait(modelId = null), waits.last())
+        app.surroundings.presence.value = Presence.HERE
+        app.advance(4_000)
+        assertNull("connected", waits.last())
+        app.surroundings.presence.value = Presence.AWAY
+        app.advance(4_000)
+        assertEquals("the channel told the model", CaseWait(AirPodsModel.AIRPODS_4_ANC.broadcastId), waits.last())
+        engine.updateSettings { it.copy(showsPopup = false) }
+        app.advance(4_000)
+        assertNull("switched off", waits.last())
+        engine.updateSettings { it.copy(showsPopup = true) }
+        app.surroundings.presence.value = Presence.BLUETOOTH_OFF
+        app.advance(4_000)
+        assertNull("no Bluetooth", waits.last())
+    }
+
+    @Test
+    fun `flickering presence does not restart the background scan`() {
+        awaitCase()
+        val before = app.surroundings.caseWaits.size
+        repeat(6) {
+            app.surroundings.presence.value = if (it % 2 == 0) Presence.HERE else Presence.AWAY
+            app.advance(300)
+        }
+        app.advance(5_000)
+        assertTrue(app.surroundings.caseWaits.size - before <= 1)
+    }
+
+    @Test
+    fun `a hit of the background scan arrives like any other broadcast`() {
+        app.graph.scope.launch { engine.encounters.toList(encounters) }
+        engine.updateSettings { it.copy(hasFinishedSetup = true) }
+        engine.choose(TestApplication.ADDRESS, "Test AirPods")
+        app.advance(10_000)
+        assertEquals("nobody is looking", 0, app.surroundings.activeScans)
+        stored { engine.onBackgroundBroadcasts(List(3) { SimulatedCase.broadcast(isOpen = true) }) }
+        assertEquals(1, encounters.map { it.id }.toSet().size)
+        assertNotNull("remembered in case the process ends", stored { app.graph.accessories.lidOpenAt.first() })
+        app.advance(60_000)
+        assertNull(stored { app.graph.accessories.lidOpenAt.first() })
+    }
+
+    @Test
+    fun `where the channel never opens, the model to wait for is learned from broadcasts`() {
+        connectBlocked()
+        repeat(20) {
+            broadcast()
+            app.advance(5_000)
+        }
+        val chosen = stored { app.graph.accessories.chosen.first() }!!
+        assertEquals(AirPodsModel.AIRPODS_4_ANC, chosen.caseModel)
+        assertNull("but it is not taken for certain", chosen.model)
+        app.surroundings.presence.value = Presence.AWAY
+        app.advance(4_000)
+        assertEquals(CaseWait(AirPodsModel.AIRPODS_4_ANC.broadcastId), app.surroundings.caseWaits.last())
+    }
+
     // Connecting audio
 
     @Test
@@ -280,6 +450,9 @@ class AccessoryEngineTest {
             presses = PressAssignments().with(PressKind.DOUBLE, Side.RIGHT, PressAction.VOLUME_DOWN),
             hasCustomisedPresses = true,
             modeCycle = setOf(ListeningMode.OFF, ListeningMode.TRANSPARENCY),
+            hasHaptics = false,
+            showsPopup = false,
+            showsPopupOnConnection = false,
             hasFinishedSetup = true,
         )
         engine.updateSettings { wanted }

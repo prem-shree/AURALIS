@@ -13,14 +13,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -33,11 +31,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -46,15 +42,16 @@ import app.auralis.R
 import app.auralis.bluetooth.compat.Outlook
 import app.auralis.designsystem.component.AuralisButton
 import app.auralis.designsystem.component.ButtonKind
-import app.auralis.designsystem.component.IconAction
 import app.auralis.designsystem.component.Panel
 import app.auralis.designsystem.component.RowDivider
 import app.auralis.designsystem.component.SectionTitle
-import app.auralis.designsystem.component.Tone
 import app.auralis.designsystem.component.StatusLine
+import app.auralis.designsystem.component.Tone
 import app.auralis.designsystem.component.ValueRow
+import app.auralis.designsystem.component.pickable
 import app.auralis.designsystem.icon.AuralisIcons
 import app.auralis.designsystem.theme.AuralisTheme
+import app.auralis.designsystem.theme.Space
 import app.auralis.device.diagnostics.JournalCategory
 import app.auralis.device.diagnostics.LogEntry
 import app.auralis.device.link.LinkState
@@ -64,7 +61,9 @@ import app.auralis.device.model.Support
 import app.auralis.device.session.SessionStatistics
 import app.auralis.ui.Actions
 import app.auralis.ui.UiState
+import app.auralis.ui.common.CONTENT_WIDTH
 import app.auralis.ui.common.LocalContentInsets
+import app.auralis.ui.common.ScreenTitle
 import app.auralis.ui.common.label
 import app.auralis.ui.common.linkSummary
 import java.time.Instant
@@ -90,14 +89,14 @@ fun DiagnosticsScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("diagnostics"),
         contentPadding = PaddingValues(
-            start = insets.calculateLeftPadding(direction) + 16.dp,
-            end = insets.calculateRightPadding(direction) + 16.dp,
+            start = insets.calculateLeftPadding(direction) + Space.page,
+            end = insets.calculateRightPadding(direction) + Space.page,
             top = insets.calculateTopPadding(),
             bottom = insets.calculateBottomPadding(),
         ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        block { Heading(onBack) }
+        block { ScreenTitle(stringResource(R.string.section_diagnostics), onBack) }
         block { ConnectionPanel(ui, statistics, actions) }
         block { AdvicePanel(ui) }
         block { PhonePanel(ui) }
@@ -106,27 +105,12 @@ fun DiagnosticsScreen(
         if (shown.isEmpty()) {
             block { Text(stringResource(R.string.log_empty), style = AuralisTheme.type.body, color = AuralisTheme.colors.contentMuted, modifier = Modifier.padding(horizontal = 4.dp)) }
         }
-        items(shown, key = LogEntry::id) { LogLine(it, Modifier.widthIn(max = MAX_WIDTH)) }
+        items(shown, key = LogEntry::id) { LogLine(it, Modifier.widthIn(max = CONTENT_WIDTH)) }
     }
 }
-
-private val MAX_WIDTH = 640.dp
 
 private fun LazyListScope.block(content: @Composable () -> Unit) = item {
-    Column(Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth().padding(bottom = 26.dp)) { content() }
-}
-
-@Composable
-private fun Heading(onBack: (() -> Unit)?) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) IconAction(AuralisIcons.Back, stringResource(R.string.back), onBack)
-    }
-    Text(
-        stringResource(R.string.section_diagnostics),
-        style = AuralisTheme.type.headline,
-        color = AuralisTheme.colors.content,
-        modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
-    )
+    Column(Modifier.widthIn(max = CONTENT_WIDTH).fillMaxWidth().padding(bottom = Space.section)) { content() }
 }
 
 @Composable
@@ -137,7 +121,7 @@ private fun ConnectionPanel(ui: UiState, statistics: SessionStatistics?, actions
         ValueRow(stringResource(R.string.diag_audio), stringResource(if (state.isConnected) R.string.diag_audio_yes else R.string.diag_audio_no))
         RowDivider()
         ValueRow(stringResource(R.string.diag_link), value = null, description = stringResource(summary.text))
-        failureOf(state.link)?.let { StatusLine(it, Tone.PROBLEM, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp)) }
+        failureOf(state.link)?.let { StatusLine(it, Tone.PROBLEM, Modifier.padding(start = Space.inset, end = Space.inset, bottom = Space.group)) }
         if (statistics != null) {
             RowDivider()
             ValueRow(
@@ -153,7 +137,7 @@ private fun ConnectionPanel(ui: UiState, statistics: SessionStatistics?, actions
                 stringResource(R.string.action_retry),
                 actions::retryLink,
                 kind = ButtonKind.SECONDARY,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 18.dp, top = 4.dp),
+                modifier = Modifier.padding(start = Space.inset, end = Space.inset, bottom = 18.dp, top = 4.dp),
             )
         }
     }
@@ -173,7 +157,7 @@ private fun AdvicePanel(ui: UiState) {
         if (advice.isEmpty()) ValueRow(stringResource(R.string.help_none), value = null, icon = AuralisIcons.Check)
         advice.forEachIndexed { index, item ->
             if (index > 0) RowDivider()
-            Row(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.padding(horizontal = Space.inset, vertical = Space.group), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("${index + 1}", style = AuralisTheme.type.bodyStrong, color = AuralisTheme.colors.accentText)
                 Text(
                     if (item.argument == null) stringResource(item.text) else stringResource(item.text, item.argument),
@@ -188,23 +172,17 @@ private fun AdvicePanel(ui: UiState) {
 @Composable
 private fun PhonePanel(ui: UiState) {
     val phone = ui.phone
-    Panel(title = stringResource(R.string.diag_phone)) {
+    val outlook = when (phone.outlook) {
+        Outlook.PROVEN -> stringResource(R.string.outlook_proven)
+        Outlook.EXPECTED -> stringResource(R.string.outlook_expected)
+        Outlook.UNCERTAIN -> stringResource(R.string.outlook_uncertain)
+        Outlook.UNLIKELY -> stringResource(R.string.outlook_unlikely, phone.info.release)
+    }
+    Panel(title = stringResource(R.string.diag_phone), text = outlook) {
         ValueRow(
             "${phone.info.manufacturer.replaceFirstChar(Char::uppercase)} ${phone.info.model}",
             value = null,
             description = stringResource(R.string.diag_android, phone.info.release, phone.info.sdk),
-            icon = AuralisIcons.Info,
-        )
-        Text(
-            when (phone.outlook) {
-                Outlook.PROVEN -> stringResource(R.string.outlook_proven)
-                Outlook.EXPECTED -> stringResource(R.string.outlook_expected)
-                Outlook.UNCERTAIN -> stringResource(R.string.outlook_uncertain)
-                Outlook.UNLIKELY -> stringResource(R.string.outlook_unlikely, phone.info.release)
-            },
-            style = AuralisTheme.type.body,
-            color = AuralisTheme.colors.contentMuted,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
         )
         RowDivider()
         ValueRow(stringResource(R.string.diag_build), value = null, description = phone.info.build)
@@ -218,33 +196,25 @@ private fun PhonePanel(ui: UiState) {
 @Composable
 private fun CapabilityPanel(features: List<FeatureStatus>) {
     val colors = AuralisTheme.colors
-    Panel(title = stringResource(R.string.capabilities_title)) {
-        Text(
-            stringResource(R.string.capabilities_text),
-            style = AuralisTheme.type.label,
-            color = colors.contentMuted,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp),
-        )
-        val (present, absent) = features.partition { it.support != Support.ABSENT }
-        val groups = Feasibility.entries.map { stringResource(it.label) to present.filter { status -> status.feasibility == it } } +
-            (stringResource(Support.ABSENT.label) to absent)
-        groups.filter { it.second.isNotEmpty() }.forEach { (title, members) ->
-            Text(
-                title,
-                style = AuralisTheme.type.label,
-                color = colors.accentText,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
-            )
-            members.forEach { status ->
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp)) {
-                    Text(stringResource(status.feature.label), style = AuralisTheme.type.body, color = colors.content)
-                    if (status.support != Support.ABSENT) {
-                        Text(stringResource(status.support.label), style = AuralisTheme.type.caption, color = colors.contentMuted)
+    val (present, absent) = features.partition { it.support != Support.ABSENT }
+    val groups = Feasibility.entries.map { stringResource(it.label) to present.filter { status -> status.feasibility == it } } +
+        (stringResource(Support.ABSENT.label) to absent)
+    Panel(title = stringResource(R.string.capabilities_title), text = stringResource(R.string.capabilities_text)) {
+        Column(Modifier.padding(horizontal = Space.inset, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            groups.filter { it.second.isNotEmpty() }.forEach { (title, members) ->
+                Column(verticalArrangement = Arrangement.spacedBy(Space.group)) {
+                    Text(title, style = AuralisTheme.type.label, color = colors.accentText, modifier = Modifier.semantics { heading() })
+                    members.forEach { status ->
+                        Column {
+                            Text(stringResource(status.feature.label), style = AuralisTheme.type.body, color = colors.content)
+                            if (status.support != Support.ABSENT) {
+                                Text(stringResource(status.support.label), style = AuralisTheme.type.caption, color = colors.contentMuted)
+                            }
+                        }
                     }
                 }
             }
         }
-        Column(Modifier.padding(bottom = 12.dp)) {}
     }
 }
 
@@ -252,9 +222,8 @@ private fun CapabilityPanel(features: List<FeatureStatus>) {
 
 @Composable
 private fun LogHeader(selected: JournalCategory?, onSelect: (JournalCategory?) -> Unit, onReport: (ReportAction) -> Unit, onClear: () -> Unit) {
-    SectionTitle(stringResource(R.string.log_title))
+    SectionTitle(stringResource(R.string.log_title), stringResource(R.string.log_text))
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(R.string.log_text), style = AuralisTheme.type.body, color = AuralisTheme.colors.contentMuted, modifier = Modifier.padding(horizontal = 4.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AuralisButton(stringResource(R.string.log_share), { onReport(ReportAction.SHARE) }, icon = AuralisIcons.Share)
             AuralisButton(stringResource(R.string.log_copy), { onReport(ReportAction.COPY) }, kind = ButtonKind.SECONDARY, icon = AuralisIcons.Copy)
@@ -276,10 +245,9 @@ private fun FilterChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
         style = AuralisTheme.type.label,
         color = if (isSelected) colors.content else colors.contentMuted,
         modifier = Modifier
-            .clip(CircleShape)
+            .pickable(isSelected, CircleShape, onPick = onClick)
             .background(if (isSelected) colors.accentSoft else colors.surface)
             .border(1.dp, if (isSelected) colors.accent else colors.hairline, CircleShape)
-            .selectable(isSelected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp),
     )
 }

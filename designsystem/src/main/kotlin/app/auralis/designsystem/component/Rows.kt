@@ -5,11 +5,11 @@
 package app.auralis.designsystem.component
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,8 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -34,16 +33,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.auralis.designsystem.icon.AuralisIcons
 import app.auralis.designsystem.theme.AuralisTheme
+import app.auralis.designsystem.theme.Space
+import app.auralis.designsystem.theme.settle
 
 /** What became of the last change, in words. [isWorking] while the answer is outstanding. */
 @Immutable
@@ -59,20 +60,21 @@ private fun RowFrame(
     note: RowNote?,
     isEnabled: Boolean,
     modifier: Modifier,
+    tint: Color = AuralisTheme.colors.content,
     trailing: @Composable () -> Unit,
 ) {
     val colors = AuralisTheme.colors
     Row(
-        modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 14.dp),
+        modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = Space.inset, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = colors.contentMuted, modifier = Modifier.size(24.dp).alpha(if (isEnabled) 1f else DISABLED))
+            Icon(icon, contentDescription = null, tint = if (tint == colors.content) colors.contentMuted else tint, modifier = Modifier.size(22.dp).alpha(if (isEnabled) 1f else DISABLED))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Column(Modifier.alpha(if (isEnabled) 1f else DISABLED), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = AuralisTheme.type.bodyStrong, color = colors.content)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.line)) {
+            Column(Modifier.alpha(if (isEnabled) 1f else DISABLED), verticalArrangement = Arrangement.spacedBy(Space.line)) {
+                Text(title, style = AuralisTheme.type.bodyStrong, color = tint)
                 if (description != null) Text(description, style = AuralisTheme.type.label, color = colors.contentMuted)
             }
             NoteLine(note)
@@ -101,7 +103,12 @@ fun NoteLine(note: RowNote?, modifier: Modifier = Modifier) {
     }
 }
 
-/** Shows a value. Clickable when [onClick] is given. */
+/**
+ * Shows a value. Clickable when [onClick] is given.
+ *
+ * @param isDestructive for the few actions that throw something away
+ * @param isExpanded given when a click shows more right below instead of leading somewhere else
+ */
 @Composable
 fun ValueRow(
     title: String,
@@ -111,15 +118,26 @@ fun ValueRow(
     icon: ImageVector? = null,
     note: RowNote? = null,
     isEnabled: Boolean = true,
+    isDestructive: Boolean = false,
+    isExpanded: Boolean? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val click = if (onClick == null) Modifier else Modifier.clickable(enabled = isEnabled, role = Role.Button, onClick = onClick)
-    RowFrame(title, description, icon, note, isEnabled, modifier.then(click)) {
+    val colors = AuralisTheme.colors
+    val click = if (onClick == null) Modifier else Modifier.tappable(isEnabled = isEnabled, onClick = onClick)
+    RowFrame(title, description, icon, note, isEnabled, modifier.then(click), if (isDestructive) colors.danger else colors.content) {
         if (value != null) {
-            Text(value, style = AuralisTheme.type.body, color = AuralisTheme.colors.contentMuted, modifier = Modifier.alpha(if (isEnabled) 1f else DISABLED))
+            Text(
+                value,
+                style = AuralisTheme.type.body,
+                color = colors.contentMuted,
+                textAlign = TextAlign.End,
+                // The title keeps its room, whatever the value.
+                modifier = Modifier.widthIn(max = 200.dp).alpha(if (isEnabled) 1f else DISABLED),
+            )
         }
-        if (onClick != null) {
-            Icon(AuralisIcons.Forward, contentDescription = null, tint = AuralisTheme.colors.contentFaint, modifier = Modifier.size(18.dp))
+        if (onClick != null && !isDestructive) {
+            val turn by animateFloatAsState(if (isExpanded == null) 0f else if (isExpanded) 270f else 90f, settle(), label = "arrow")
+            Icon(AuralisIcons.Forward, contentDescription = null, tint = colors.contentFaint, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = turn })
         }
     }
 }
@@ -136,14 +154,7 @@ fun SwitchRow(
     isEnabled: Boolean = true,
 ) {
     val colors = AuralisTheme.colors
-    val haptics = LocalHapticFeedback.current
-    RowFrame(
-        title, description, icon, note, isEnabled,
-        modifier.toggleable(value = isOn, enabled = isEnabled, role = Role.Switch) {
-            haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-            onChange(it)
-        },
-    ) {
+    RowFrame(title, description, icon, note, isEnabled, modifier.switchable(isOn, isEnabled = isEnabled, onChange = onChange)) {
         Switch(
             checked = isOn,
             onCheckedChange = null,
@@ -171,14 +182,7 @@ fun RadioRow(
     icon: ImageVector? = null,
     isEnabled: Boolean = true,
 ) {
-    val haptics = LocalHapticFeedback.current
-    RowFrame(
-        title, description, icon, null, isEnabled,
-        modifier.selectable(selected = isSelected, enabled = isEnabled, role = Role.RadioButton) {
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            onSelect()
-        },
-    ) {
+    RowFrame(title, description, icon, null, isEnabled, modifier.pickable(isSelected, isEnabled = isEnabled, onPick = onSelect)) {
         RadioButton(
             selected = isSelected,
             onClick = null,

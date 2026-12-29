@@ -6,11 +6,12 @@ package app.auralis.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,23 +25,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -53,7 +47,7 @@ import app.auralis.R
 import app.auralis.background.isSettled
 import app.auralis.designsystem.component.AuralisButton
 import app.auralis.designsystem.component.ButtonKind
-import app.auralis.designsystem.component.DotGauge
+import app.auralis.designsystem.component.CaseScene
 import app.auralis.designsystem.component.Field
 import app.auralis.designsystem.component.FieldPattern
 import app.auralis.designsystem.component.GlyphSelector
@@ -62,17 +56,17 @@ import app.auralis.designsystem.component.HardwareImage
 import app.auralis.designsystem.component.NoteLine
 import app.auralis.designsystem.component.Notice
 import app.auralis.designsystem.component.Panel
-import app.auralis.designsystem.component.RowDivider
 import app.auralis.designsystem.component.SectionTitle
 import app.auralis.designsystem.component.StatusLine
 import app.auralis.designsystem.component.Tone
 import app.auralis.designsystem.component.ValueRow
-import app.auralis.designsystem.component.WorkingDots
+import app.auralis.designsystem.component.switchable
+import app.auralis.designsystem.component.tappable
 import app.auralis.designsystem.icon.AuralisIcons
 import app.auralis.designsystem.theme.AuralisTheme
+import app.auralis.designsystem.theme.Space
 import app.auralis.designsystem.theme.settle
 import app.auralis.device.automation.ConversationReaction
-import app.auralis.device.battery.BatteryLevel
 import app.auralis.device.link.LinkState
 import app.auralis.device.link.Presence
 import app.auralis.device.model.Feature
@@ -89,24 +83,25 @@ import app.auralis.ui.Actions
 import app.auralis.ui.Route
 import app.auralis.ui.SystemRequest
 import app.auralis.ui.UiState
+import app.auralis.ui.common.BatteryColumns
 import app.auralis.ui.common.ConfirmationHaptics
-import app.auralis.ui.common.LocalClock
 import app.auralis.ui.common.Screen
 import app.auralis.ui.common.explanation
-import app.auralis.ui.common.freshness
-import app.auralis.ui.common.label
 import app.auralis.ui.common.linkSummary
 import app.auralis.ui.common.modeOptions
 import app.auralis.ui.common.note
 import app.auralis.ui.common.pattern
-import kotlinx.coroutines.delay
+import app.auralis.ui.common.spokenPlacement
+import app.auralis.ui.common.spot
 
 @Composable
 fun HomeScreen(ui: UiState, actions: Actions) {
     val state = ui.accessory
     Screen(title = null) {
-        TopBar(state, actions)
-        Hero(state)
+        Column(Modifier.fillMaxWidth()) {
+            TopBar(state, actions)
+            Hero(state)
+        }
         LinkNotice(state, actions)
         AnimatedVisibility(state.isTalking) {
             Notice(
@@ -122,7 +117,9 @@ fun HomeScreen(ui: UiState, actions: Actions) {
                 tone = Tone.ACTIVE,
             )
         }
-        BatteryPanel(state)
+        Panel(title = stringResource(R.string.battery), modifier = Modifier.testTag("battery")) {
+            BatteryColumns(state.battery, Modifier.padding(Space.inset))
+        }
         if (state.isReady) {
             if (Feature.LISTENING_MODES in state.features) ModePanel(state, actions)
             QuickSettings(ui, actions)
@@ -146,42 +143,45 @@ private fun TopBar(state: AccessoryState, actions: Actions) {
 
 /** Leads to the diagnostics from everywhere the state of the link is in question. */
 @Composable
-fun StatusButton(state: AccessoryState, onClick: () -> Unit) {
+private fun StatusButton(state: AccessoryState, onClick: () -> Unit) {
     val colors = AuralisTheme.colors
     val summary = state.linkSummary
     val description = stringResource(R.string.open_diagnostics, stringResource(summary.text))
+    val tint by animateColorAsState(
+        when (summary.tone) {
+            Tone.ACTIVE -> colors.accentText
+            Tone.PROBLEM -> colors.danger
+            Tone.NEUTRAL -> colors.contentMuted
+        },
+        settle(),
+        label = "status",
+    )
     Box(
         Modifier
-            .size(48.dp)
-            .clip(CircleShape)
+            .size(Space.touch)
+            .tappable(CircleShape, onClick = onClick)
             .background(colors.surface)
-            .clickable(role = Role.Button, onClick = onClick)
+            .border(1.dp, colors.hairline, CircleShape)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            AuralisIcons.Pulse,
-            contentDescription = null,
-            tint = when (summary.tone) {
-                Tone.ACTIVE -> colors.accentText
-                Tone.PROBLEM -> colors.danger
-                Tone.NEUTRAL -> colors.contentMuted
-            },
-            modifier = Modifier.size(24.dp),
-        )
+        Icon(AuralisIcons.Pulse, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
     }
 }
 
 @Composable
 private fun Hero(state: AccessoryState) {
     val mode = state.mode.target
-    val pattern = if (state.isReady && mode != null) mode.pattern else FieldPattern.Idle
+    val summary = state.linkSummary
+    val pattern = when {
+        summary.isWorking -> FieldPattern.Transparency
+        state.isReady && mode != null -> mode.pattern
+        else -> FieldPattern.Idle
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Field(pattern, Modifier.fillMaxWidth().height(300.dp)) {
-            val wear = state.wear
-            val isPutAway = wear == null || (wear.left == Placement.IN_CASE && wear.right == Placement.IN_CASE)
-            Crossfade(isPutAway, animationSpec = settle(), label = "hardware") { putAway ->
-                if (putAway) CaseImage(state) else BudsImage(state)
+        Field(pattern, Modifier.fillMaxWidth().height(292.dp)) {
+            Crossfade(state.wear?.isWorn == true, animationSpec = settle(), label = "hardware") { isWorn ->
+                if (isWorn) BudsImage(state) else CaseImage(state)
             }
         }
         Text(
@@ -191,38 +191,36 @@ private fun Hero(state: AccessoryState) {
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
         )
-        val summary = state.linkSummary
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatusLine(stringResource(summary.text), summary.tone)
-            if (summary.isWorking) WorkingDots()
-        }
+        StatusLine(stringResource(summary.text), summary.tone, Modifier.padding(top = 8.dp), summary.isWorking)
+    }
+}
+
+/** Nobody is listening: the case, with the buds where they were last reported. */
+@Composable
+private fun CaseImage(state: AccessoryState) {
+    val wear = state.wear
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+        CaseScene(
+            isOpen = state.lid == LidState.OPEN,
+            left = wear?.left.spot,
+            right = wear?.right.spot,
+            description = wear?.let { spokenPlacement(it) },
+            modifier = Modifier.height(256.dp),
+            presence = if (state.isConnected || state.isNearby) 1f else 0.5f,
+        )
     }
 }
 
 @Composable
-private fun CaseImage(state: AccessoryState) {
-    val isFaint = !state.isConnected && !state.isNearby
-    HardwareImage(
-        hardware = if (state.lid == LidState.OPEN) Hardware.CASE_OPEN else Hardware.CASE_CLOSED,
-        description = if (state.wear == null) null else stringResource(R.string.wear_in_case),
-        modifier = Modifier.height(184.dp),
-        presence = if (isFaint) 0.5f else 1f,
-    )
-}
-
-@Composable
 private fun BudsImage(state: AccessoryState) {
-    val left = state.wear?.left
-    val right = state.wear?.right
-    val leftText = left?.let { stringResource(it.label) }.orEmpty()
-    val rightText = right?.let { stringResource(it.label) }.orEmpty()
-    val description = "${stringResource(R.string.left)} $leftText, ${stringResource(R.string.right)} $rightText"
+    val wear = state.wear
+    val description = wear?.let { spokenPlacement(it) }.orEmpty()
     Row(
         Modifier.clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        BudImage(Hardware.LEFT_BUD, left)
-        BudImage(Hardware.RIGHT_BUD, right)
+        BudImage(Hardware.LEFT_BUD, wear?.left)
+        BudImage(Hardware.RIGHT_BUD, wear?.right)
     }
 }
 
@@ -232,7 +230,12 @@ private fun BudImage(hardware: Hardware, placement: Placement?) {
     val isWorn = placement == null || placement == Placement.IN_EAR
     val sink by animateDpAsState(if (isWorn) 0.dp else 14.dp, settle(), label = "sink")
     val strength by animateFloatAsState(if (isWorn) 1f else 0.4f, settle(), label = "strength")
-    HardwareImage(hardware, description = null, modifier = Modifier.height(196.dp).aspectRatio(hardware.aspectRatio).offset { IntOffset(0, sink.roundToPx()) }, presence = strength)
+    HardwareImage(
+        hardware,
+        description = null,
+        modifier = Modifier.height(196.dp).aspectRatio(hardware.aspectRatio).offset { IntOffset(0, sink.roundToPx()) },
+        presence = strength,
+    )
 }
 
 /** The one thing that needs attention, with the button that helps. */
@@ -329,59 +332,6 @@ private fun CenteredAction(text: String, icon: ImageVector, isBusy: Boolean = fa
     }
 }
 
-// Battery
-
-@Composable
-private fun BatteryPanel(state: AccessoryState) {
-    // Ages in minutes, so once a minute is enough.
-    val clock = LocalClock.current
-    val now by produceState(clock.now(), state.battery) {
-        while (true) {
-            value = clock.now()
-            delay(30_000)
-        }
-    }
-    val battery = state.battery
-    Panel(title = stringResource(R.string.battery), modifier = Modifier.testTag("battery")) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 20.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            if (battery.single != null) {
-                LevelColumn(stringResource(R.string.single_label), battery.single, now, Modifier.weight(1f))
-            } else {
-                LevelColumn(stringResource(R.string.left), battery.left, now, Modifier.weight(1f))
-                LevelColumn(stringResource(R.string.right), battery.right, now, Modifier.weight(1f))
-                LevelColumn(stringResource(R.string.case_label), battery.case, now, Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun LevelColumn(label: String, level: BatteryLevel?, now: Long, modifier: Modifier) {
-    val colors = AuralisTheme.colors
-    val freshness = level?.freshness(now) ?: stringResource(R.string.battery_unknown)
-    val spoken = if (level == null) stringResource(R.string.battery_spoken_unknown, label) else stringResource(R.string.battery_spoken, label, level.percent, freshness)
-    val isLow = level != null && level.percent <= 20 && !level.isCharging
-    val strength = if (level?.isCurrent == false) 0.55f else 1f
-    Column(modifier.fillMaxHeight().clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(label, style = AuralisTheme.type.label, color = colors.contentMuted)
-            if (level?.isCharging == true) Icon(AuralisIcons.Bolt, contentDescription = null, tint = colors.accentText, modifier = Modifier.size(15.dp))
-            if (isLow) Icon(AuralisIcons.Warning, contentDescription = null, tint = colors.danger, modifier = Modifier.size(15.dp))
-        }
-        Row(Modifier.alpha(strength), verticalAlignment = Alignment.Bottom) {
-            Text(level?.percent?.toString() ?: stringResource(R.string.unknown_level), style = AuralisTheme.type.numeral, color = if (level == null) colors.contentFaint else colors.content, maxLines = 1)
-            if (level != null) Text("%", style = AuralisTheme.type.label, color = colors.contentMuted, modifier = Modifier.padding(start = 3.dp, bottom = 5.dp))
-        }
-        DotGauge(
-            fraction = level?.percent?.div(100f),
-            fill = if (isLow) colors.danger else if (level?.isCharging == true) colors.accent else colors.content,
-            isCharging = level?.isCharging == true,
-            modifier = Modifier.alpha(strength),
-        )
-        Text(freshness, style = AuralisTheme.type.caption, color = colors.contentMuted)
-    }
-}
-
 // Modes
 
 @Composable
@@ -397,7 +347,7 @@ private fun ModePanel(state: AccessoryState, actions: Actions) {
                 onSelect = { actions.request(Setting.Mode, it) },
                 modifier = Modifier.testTag("modes"),
             )
-            ModeCaption(mode, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 4.dp))
+            ModeCaption(mode, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 2.dp))
         }
     }
 }
@@ -406,12 +356,12 @@ private fun ModePanel(state: AccessoryState, actions: Actions) {
 @Composable
 fun ModeCaption(mode: SettingState<ListeningMode>?, modifier: Modifier = Modifier) {
     val note = mode.note(Setting.Mode, isReady = true)
-    Column(modifier.heightIn(min = 40.dp), verticalArrangement = Arrangement.Center) {
-        if (note != null) NoteLine(note)
+    Column(modifier.animateContentSize()) {
         val explained = mode?.value
         if (note == null && explained != null) {
             Text(stringResource(explained.explanation), style = AuralisTheme.type.label, color = AuralisTheme.colors.contentMuted)
         }
+        NoteLine(note)
     }
 }
 
@@ -445,9 +395,9 @@ private fun QuickSettings(ui: UiState, actions: Actions) {
     if (tiles.isEmpty()) return
     Column {
         SectionTitle(stringResource(R.string.quick_settings))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             tiles.chunked(2).forEach { row ->
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                     row.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
                     if (row.size == 1) Box(Modifier.weight(1f))
                 }
@@ -471,26 +421,24 @@ private fun AccessoryTile(setting: Setting<Boolean>, title: Int, icon: ImageVect
 @Composable
 private fun QuickTile(title: String, isOn: Boolean, status: String?, icon: ImageVector, modifier: Modifier, onChange: (Boolean) -> Unit) {
     val colors = AuralisTheme.colors
-    val haptics = LocalHapticFeedback.current
     val state = status ?: stringResource(if (isOn) R.string.quick_on else R.string.quick_off)
+    val container by animateColorAsState(if (isOn) colors.accentSoft else colors.surface, settle(), label = "container")
+    val outline by animateColorAsState(if (isOn) colors.accent.copy(alpha = 0.55f) else colors.hairline, settle(), label = "outline")
+    val tint by animateColorAsState(if (isOn) colors.accentText else colors.contentMuted, settle(), label = "tint")
     Column(
         modifier
-            .clip(AuralisTheme.panelShape)
-            .background(if (isOn) colors.accentSoft else colors.surface)
-            .border(1.dp, if (isOn) colors.accent.copy(alpha = 0.5f) else colors.hairline, AuralisTheme.panelShape)
-            .toggleable(isOn, role = Role.Switch) {
-                haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                onChange(it)
-            }
+            .switchable(isOn, AuralisTheme.panelShape, onChange = onChange)
+            .background(container)
+            .border(1.dp, outline, AuralisTheme.panelShape)
             .semantics { stateDescription = state }
             .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.group),
     ) {
-        Icon(icon, contentDescription = null, tint = if (isOn) colors.accentText else colors.contentMuted, modifier = Modifier.size(24.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = AuralisTheme.type.bodyStrong, color = colors.content)
-            Text(state, style = AuralisTheme.type.label, color = if (isOn) colors.accentText else colors.contentMuted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+            Text(state, style = AuralisTheme.type.label, color = tint, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
         }
+        Text(title, style = AuralisTheme.type.bodyStrong, color = colors.content)
     }
 }
 
@@ -498,9 +446,13 @@ private fun QuickTile(title: String, isOn: Boolean, status: String?, icon: Image
 
 @Composable
 private fun AboutDevice(state: AccessoryState, actions: Actions) {
+    val unknown = stringResource(R.string.device_unknown)
     Panel(title = stringResource(R.string.section_device)) {
-        ValueRow(stringResource(R.string.device_model), state.model?.displayName ?: stringResource(R.string.device_unknown))
-        RowDivider()
-        ValueRow(stringResource(R.string.device_firmware), state.firmware ?: stringResource(R.string.device_unknown), onClick = { actions.open(Route.DEVICE) })
+        ValueRow(
+            title = state.model?.displayName ?: unknown,
+            value = null,
+            description = stringResource(R.string.home_firmware, state.firmware ?: unknown),
+            onClick = { actions.open(Route.DEVICE) },
+        )
     }
 }

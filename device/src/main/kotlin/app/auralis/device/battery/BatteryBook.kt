@@ -55,6 +55,9 @@ data class BatteryStatus(
 
     val isEmpty: Boolean get() = left == null && right == null && case == null && single == null
 
+    /** At least one level is a fact and not a memory. */
+    val hasCurrent: Boolean get() = listOf(left, right, case, single).any { it?.isCurrent == true }
+
     /** The bud that runs out first, for places with room for a single number. */
     val lowestBud: BatteryLevel?
         get() = listOfNotNull(left, right, single).let { all ->

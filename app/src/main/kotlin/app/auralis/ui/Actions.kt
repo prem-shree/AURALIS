@@ -24,6 +24,9 @@ interface Actions {
     fun rename(name: String)
     fun forget()
 
+    /** Opens the connection popup with the current state. */
+    fun showPopup()
+
     fun startPractice()
     fun stopPractice()
 
@@ -61,6 +64,8 @@ data class PhoneFacts(
 ) {
     /** Android 17 lets companion apps end the connection. */
     val canDisconnect: Boolean get() = info.sdk >= 37 && isCompanion
+
+    val canBecomeCompanion: Boolean get() = supportsCompanion && !isCompanion
 }
 
 data class UiState(val accessory: AccessoryState, val settings: AppSettings, val phone: PhoneFacts)

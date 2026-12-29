@@ -11,6 +11,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.auralis.R
 import app.auralis.background.label
+import app.auralis.designsystem.component.BudSpot
 import app.auralis.designsystem.component.FieldPattern
 import app.auralis.designsystem.component.GlyphOption
 import app.auralis.designsystem.component.ModeGlyph
@@ -27,6 +28,7 @@ import app.auralis.device.model.Feasibility
 import app.auralis.device.model.Feature
 import app.auralis.device.model.Support
 import app.auralis.device.session.SettingState
+import app.auralis.device.session.WearState
 import app.auralis.engine.AccessoryState
 import app.auralis.engine.ConnectAttempt
 import app.auralis.protocol.message.Placement
@@ -134,6 +136,22 @@ val Placement.label: Int
         Placement.IN_CASE -> R.string.wear_in_case
         Placement.DISCONNECTED -> R.string.wear_gone
     }
+
+/** Where [CaseScene][app.auralis.designsystem.component.CaseScene] shows a bud. Unknown places stay empty. */
+val Placement?.spot: BudSpot
+    get() = when (this) {
+        Placement.IN_CASE -> BudSpot.IN_CASE
+        Placement.IN_EAR, Placement.OUT_OF_EAR -> BudSpot.BESIDE
+        Placement.DISCONNECTED, null -> BudSpot.HIDDEN
+    }
+
+/** Both buds in one phrase, for screen readers. */
+@Composable
+fun spokenPlacement(wear: WearState): String {
+    val left = wear.left?.let { stringResource(it.label) }.orEmpty()
+    val right = wear.right?.let { stringResource(it.label) }.orEmpty()
+    return "${stringResource(R.string.left)} $left, ${stringResource(R.string.right)} $right"
+}
 
 // Presses
 
