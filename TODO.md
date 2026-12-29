@@ -20,6 +20,7 @@
 - [ ] Camera remote (documented for this model, not implemented)
 - [ ] Automated tests for tile, widget and companion service
 
-## Open question for the owner
+## Decided
 
-- [ ] The original LibrePods apps (`android`, `linux`, `root-module-manual`, `extras`, `imgs`) are still in the repository. Keep or remove?
+- The original LibrePods apps (`android`, `linux`, `root-module-manual`, `extras`, `imgs`) stay in the repository, unchanged. They are not part
+  of the Auralis build.
