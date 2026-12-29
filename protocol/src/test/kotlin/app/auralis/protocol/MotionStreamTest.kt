@@ -26,7 +26,7 @@ class MotionStreamTest {
     @Test
     fun `captured sample decodes`() {
         val sample = MotionStream.parse(hexToBytes(Captures.Pro2.MOTION_SAMPLE), serviceId = 16)!!
-        assertEquals(128, sample.sequence)
+        assertEquals(0x01FDB54D / 1_000L, sample.timestampMillis)
         // The buds were lying still: raw rates -4, 5 and 9 out of 512 per rad/s.
         assertEquals(9 / 512f, sample.nodRate, 1e-6f)
         assertEquals((-4 * 0.78f + 5 * 0.62f) / 512f, sample.shakeRate, 1e-6f)

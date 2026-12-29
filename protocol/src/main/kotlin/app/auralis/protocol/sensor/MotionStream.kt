@@ -13,18 +13,20 @@ import app.auralis.protocol.Opcode
 import app.auralis.protocol.byteArrayOfInts
 import app.auralis.protocol.s16le
 import app.auralis.protocol.u16le
+import app.auralis.protocol.u64le
 import app.auralis.protocol.u8
 import kotlin.math.sqrt
 
 /**
  * One head-motion sample.
  *
+ * @property timestampMillis clock of the buds, which is unrelated to the phone's
  * @property nodRate angular velocity of a nod, in rad/s
  * @property shakeRate angular velocity of a head shake, in rad/s
  * @property pitch,yaw orientation in radians relative to an arbitrary reference chosen by the buds
  */
 data class MotionSample(
-    val sequence: Int,
+    val timestampMillis: Long,
     val nodRate: Float,
     val shakeRate: Float,
     val pitch: Float,
@@ -105,7 +107,7 @@ object MotionStream {
 
         val qw = sqrt((1f - qx * qx - qy * qy - qz * qz).coerceAtLeast(0f))
         return MotionSample(
-            sequence = envelope.firstOrNull { it.number == FIELD_SEQUENCE && it.isVarint }?.varint?.toInt() ?: 0,
+            timestampMillis = payload.u64le(base + 3).toLong() / 1_000,
             nodRate = rateZ,
             // The buds sit tilted in the ear; the vertical head axis lies between their x and y axes.
             shakeRate = rateX * 0.78f + rateY * 0.62f,
