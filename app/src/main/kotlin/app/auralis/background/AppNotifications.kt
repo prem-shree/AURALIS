@@ -101,6 +101,11 @@ object AppNotifications {
         context.getSystemService<NotificationManager>()?.notify(ID_CASE, notification)
     }
 
+    /** The popup is open after all, for instance because a slow phone took its time. */
+    fun withdrawCase(context: Context) {
+        context.getSystemService<NotificationManager>()?.cancel(ID_CASE)
+    }
+
     fun warnAboutBattery(context: Context, percent: Int) {
         val notification = NotificationCompat.Builder(context, CHANNEL_BATTERY)
             .setSmallIcon(R.drawable.ic_status)

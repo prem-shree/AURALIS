@@ -2,23 +2,25 @@
 
 A companion app for AirPods on Android, built for the AirPods 4 with ANC. No account, no internet permission, no root required.
 
-| Home | Noise control | Practice | Light theme |
+| Case opened | Home | Noise control | Light theme |
 | --- | --- | --- | --- |
-| ![Home](docs/images/home-dark.webp) | ![Noise control](docs/images/noise-dark.webp) | ![Head gesture practice](docs/images/practice.webp) | ![Light theme](docs/images/home-light.webp) |
+| ![Popup with an open case and three battery levels](docs/images/popup.webp) | ![Home](docs/images/home-dark.webp) | ![Noise control](docs/images/noise-dark.webp) | ![Light theme](docs/images/home-light.webp) |
 
 *Screens rendered with a simulated accessory.*
 
 - Off, transparency, adaptive and cancellation, shown as set only once the AirPods confirm it
 - Battery of both buds and the case, with the age of every reading
+- A popup when the case is opened next to the phone, with battery, connection and a button to connect
 - Ear detection, conversation awareness, head gestures for calls
 - Own actions for every kind of press, per side
 - Press and hold, call controls, press speed, microphone, tone volume, renaming
 - Notification, quick settings tile, widget
+- Sections side by side: tap the bar or swipe. Haptic feedback that can be switched off.
 - Diagnostics with troubleshooting and a report that contains no names, addresses or serial numbers
 
 ## Status
 
-Version 1.0.0. **Not yet tried with real AirPods.** Everything is covered by automated tests against a simulated accessory
+Version 1.1.0. **Not yet tried with real AirPods.** Everything is covered by automated tests against a simulated accessory
 modelled on published captures, and the release starts on Android 15 and 17 in the emulator. [FEATURE_MATRIX.md](FEATURE_MATRIX.md) lists what that does and does not prove.
 
 ## Will it work on my phone?

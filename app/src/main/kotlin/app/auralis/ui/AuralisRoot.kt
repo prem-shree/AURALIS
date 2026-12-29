@@ -61,7 +61,6 @@ import app.auralis.designsystem.theme.LocalReducedMotion
 import app.auralis.device.diagnostics.LogEntry
 import app.auralis.device.link.LinkState
 import app.auralis.device.session.SessionStatistics
-import app.auralis.engine.AccessoryState
 import app.auralis.engine.ConnectAttempt
 import app.auralis.engine.Practice
 import app.auralis.ui.about.LicensesScreen
@@ -114,7 +113,7 @@ fun MainContent(
     val actions = remember(navigator) { actionsFor(navigator) }
     val system = WindowInsets.safeDrawing.asPaddingValues()
     val direction = LocalLayoutDirection.current
-    ConnectionHaptics(ui.accessory)
+    OutcomeHaptics(ui)
     BoxWithConstraints(Modifier.fillMaxSize().background(AuralisTheme.colors.background)) {
         val isWide = maxWidth >= 720.dp
         val insets = PaddingValues(
@@ -246,9 +245,13 @@ private fun Tabs(ui: UiState, actions: Actions, navigator: Navigator) {
     }
 }
 
-/** Felt when the AirPods arrive or come back, and when an attempt fails. Only where it is also seen. */
+/**
+ * For what succeeds or fails some time after the touch: connections, reconnections, and the
+ * registration as companion app. Felt only while it can also be seen.
+ */
 @Composable
-private fun ConnectionHaptics(state: AccessoryState) {
+private fun OutcomeHaptics(ui: UiState) {
+    val state = ui.accessory
     val haptics = LocalHaptics.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var wasConnected by remember { mutableStateOf(state.isConnected) }
@@ -264,6 +267,11 @@ private fun ConnectionHaptics(state: AccessoryState) {
         if (state.isReady && wasLost) play(Haptic.CONFIRM)
         if (state.isReady || !state.isConnected) wasLost = false
         if (state.link is LinkState.Retrying && state.canOpenChannel) wasLost = true
+    }
+    var wasCompanion by remember { mutableStateOf(ui.phone.isCompanion) }
+    LaunchedEffect(ui.phone.isCompanion) {
+        if (ui.phone.isCompanion && !wasCompanion) play(Haptic.CONFIRM)
+        wasCompanion = ui.phone.isCompanion
     }
     LaunchedEffect(state.connecting) {
         if (state.connecting == ConnectAttempt.NOT_REACHED || state.connecting == ConnectAttempt.NOT_ALLOWED) play(Haptic.REJECT)

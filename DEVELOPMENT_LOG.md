@@ -1,5 +1,42 @@
 # Development log
 
+## 29 December 2026: version 1.1.0
+
+Goal: make the app feel finished. Haptics, a popup when the case is opened, swiping between sections, and one layout for all screens.
+
+### 1. What was there
+
+- The broadcasts the app already read contain a lid bit, so an opened case can be known and does not have to be guessed. It only counts
+  when the sender sits in the case; a bud outside repeats an old value.
+- Gap: AirPods in a case are not connected, and the app only scanned while they were. Something had to listen while the app is not
+  running, without a permanent service.
+- Five screens each had their own spacing, some cards had titles and others did not, and dialogues did not match the rest.
+
+### 2. Decisions
+
+| Question | Decision | Instead of |
+| --- | --- | --- |
+| How to notice the case in the background | a system scan with a filter for the open-lid bits, delivered through a pending intent | a service that scans all the time |
+| What to do when AirPods connect without a lid report | show the popup, but say how it was noticed | claiming that the case was opened |
+| Popup window | transparent activity, allowed for registered companion apps | overlay, which needs a permission to draw over other apps |
+| Where Android refuses the window | notification that opens the popup | nothing |
+| Animated case | own renders, 18 frames of the lid and separate buds | a video, or Apple's pictures |
+| Haptics | Android's predefined effects through the view | own vibration patterns, which would ignore the system setting |
+
+### 3. Bugs found and fixed
+
+| Found by | Problem |
+| --- | --- |
+| Screenshot | "Rounded to 10 % %" below battery levels, already in 1.0.0 |
+| Review | Closing and opening the case within half a minute could have been swallowed |
+| Review | Putting the buds back into the open case would have opened the popup |
+| Review | A popup caused by the connection would have kept saying so after a bud reported the open lid |
+| Test | The notification was sent before the battery levels had arrived |
+| Test | The pager prepares the next section in advance, and its animation would have run unseen |
+| Screenshot | On a phone held sideways the popup's button was cut off |
+
+@@VERIFICATION@@
+
 ## 29 December 2026: version 1.0.0
 
 ### 1. Research

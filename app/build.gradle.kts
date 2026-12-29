@@ -31,8 +31,8 @@ android {
         // Not 37: from there on Android silently ignores volume changes made by a service that was
         // started in the background, which Conversation Awareness depends on.
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {

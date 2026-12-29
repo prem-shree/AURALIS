@@ -8,16 +8,19 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.auralis.background.AppNotifications
 import app.auralis.data.ThemeChoice
 import app.auralis.designsystem.theme.AuralisTheme
 import app.auralis.device.encounter.Encounter
@@ -39,9 +42,11 @@ class CasePopupActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // White icons, whatever the theme: the popup darkens what is behind it.
+        val bars = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(bars, bars)
         suppressTransitions()
-        graph.screens.lastShown = intent.getLongExtra(EXTRA_ID, NONE)
+        arrive(intent)
         val cause = EncounterCause.entries.find { it.name == intent.getStringExtra(EXTRA_CAUSE) }
         val isVerified = intent.getBooleanExtra(EXTRA_VERIFIED, true)
         setContent {
@@ -69,6 +74,16 @@ class CasePopupActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        arrive(intent)
+    }
+
+    private fun arrive(intent: Intent) {
+        graph.screens.lastShown = intent.getLongExtra(EXTRA_ID, NONE)
+        AppNotifications.withdrawCase(this)
     }
 
     override fun onStart() {

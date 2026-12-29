@@ -24,6 +24,9 @@ No feature has been validated on hardware yet.
 | Microphone side, tone volume | stored in the AirPods | yes | not yet |
 | Rename | AirPods, and Android's list once registered as companion app | yes | not yet |
 | Model, firmware, serial numbers | pushed on connect | yes | not yet |
+| Popup when the case is opened | a bud reports the open lid; a system scan notices it while the app is not running | yes, see below | not yet |
+| Popup when the AirPods connect | inferred from the connection and labelled as such | yes | not yet |
+| Haptic feedback, one switch for all of it | Android's own effects | yes | not yet |
 | Notification, quick settings tile, widget, low battery warning | | partly | not yet |
 
 ## 2. Experimental

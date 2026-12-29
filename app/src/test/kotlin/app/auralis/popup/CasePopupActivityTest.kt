@@ -4,6 +4,7 @@
  */
 package app.auralis.popup
 
+import android.app.NotificationManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -13,9 +14,12 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.core.content.getSystemService
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import app.auralis.TestApplication
+import app.auralis.background.AppNotifications
+import app.auralis.background.Glance
 import app.auralis.device.encounter.Encounter
 import app.auralis.device.encounter.EncounterCause
 import app.auralis.moveLid
@@ -27,6 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /** The real window, showing what the real engine knows. */
 @RunWith(RobolectricTestRunner::class)
@@ -72,6 +77,17 @@ class CasePopupActivityTest {
             advance(4_000)
             compose.onNodeWithText("Connected").assertIsDisplayed()
             compose.onNode(hasText("Open Auralis") and hasClickAction()).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `it replaces the notification that stood in for it`() {
+        val encounter = Encounter(7, EncounterCause.LID_OPENED, isVerified = true, at = 0)
+        val notifications = shadowOf(app.getSystemService<NotificationManager>())
+        AppNotifications.announceCase(app, Glance(app.graph.engine.state.value), encounter)
+        assertEquals(1, notifications.allNotifications.count { it.channelId == "case" })
+        launch(EncounterCause.LID_OPENED).use {
+            assertEquals(0, notifications.allNotifications.count { it.channelId == "case" })
         }
     }
 

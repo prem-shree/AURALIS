@@ -43,3 +43,17 @@ is four alternating swings of at least 0.85 rad/s, each 80 to 600 ms apart, 1.35
 Manufacturer `0x004C`, type `0x07`. Sub-type `01` is the buds' status: model, levels rounded to 10 %, wearing, lid, and an
 encrypted block with exact levels. Sub-type `06` comes from the case and is fully encrypted. The keys arrive over the control
 channel once per session.
+
+### Lid
+
+| Byte | Bits | Meaning |
+| --- | --- | --- |
+| 5, status | `0x20` | the left bud is primary |
+| | `0x40` | the sending bud is in the case |
+| | `0x10`, `0x04` | one bud, both buds in the case |
+| 8, lid | `0x08` | 0 open, 1 shut |
+
+The buds report the lid, not the case, so an empty case is silent. A bud outside keeps repeating the last value it saw; the bit
+only counts together with `0x40` or `0x04`. The low three bits of byte 8 are said to count openings, but not reliably, and are
+ignored. After the lid is shut the broadcasts end within seconds. Auralis therefore ends an opening on "shut" or after 30
+seconds of silence.
