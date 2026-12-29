@@ -55,6 +55,7 @@ class CaseWatcher(private val clock: Clock, private val journal: Journal = Journ
     private var settledAt = 0L
 
     private var isConnected: Boolean? = null
+    private var isExpected = false
 
     /** Null when it was before our time. */
     private var arrivedAt: Long? = null
@@ -107,10 +108,15 @@ class CaseWatcher(private val clock: Clock, private val journal: Journal = Journ
     }
 
     /**
-     * @param wasWoken the connection is what started the app
-     * @return an encounter when the accessory arrives and no opening accounts for it
+     * Android started the app because the accessory is just connecting. The first thing the app finds
+     * out then is that its audio is not ready yet, so this has to outlast a "not connected".
      */
-    fun onConnection(connected: Boolean, wasWoken: Boolean = false): Encounter? {
+    fun onWoken() {
+        isExpected = true
+    }
+
+    /** @return an encounter when the accessory arrives and no opening accounts for it */
+    fun onConnection(connected: Boolean): Encounter? {
         val now = clock.now()
         val was = isConnected
         isConnected = connected
@@ -120,7 +126,8 @@ class CaseWatcher(private val clock: Clock, private val journal: Journal = Journ
         }
         if (was == true) return null
         // Otherwise it was connected all along, and we only just looked.
-        val isArrival = wasWoken || now - startedAt >= STARTING_MILLIS
+        val isArrival = isExpected || now - startedAt >= STARTING_MILLIS
+        isExpected = false
         arrivedAt = if (isArrival) now else null
         wasClosedSinceArrival = false
 

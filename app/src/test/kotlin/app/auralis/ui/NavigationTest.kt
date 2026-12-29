@@ -114,6 +114,20 @@ class NavigationTest {
     }
 
     @Test
+    fun `every deliberate swipe turns exactly one page, fast or slow, wherever it starts`() {
+        for (duration in listOf(60L, 150L, 300L, 700L)) for (height in listOf(0.12f, 0.35f, 0.55f, 0.75f)) {
+            for (index in 0..3) {
+                touch { swipe(Offset(width * 0.85f, this.height * height), Offset(width * 0.25f, this.height * height), duration) }
+                assertOn(tabs[index + 1])
+            }
+            for (index in 4 downTo 1) {
+                touch { swipe(Offset(width * 0.15f, this.height * height), Offset(width * 0.75f, this.height * height), duration) }
+                assertOn(tabs[index - 1])
+            }
+        }
+    }
+
+    @Test
     fun `a hesitant drag springs back`() {
         touch { swipe(Offset(width * 0.6f, height * 0.3f), Offset(width * 0.44f, height * 0.3f), durationMillis = 900) }
         assertOn("Home")

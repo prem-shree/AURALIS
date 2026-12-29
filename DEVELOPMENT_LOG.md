@@ -34,8 +34,30 @@ Goal: make the app feel finished. Haptics, a popup when the case is opened, swip
 | Test | The notification was sent before the battery levels had arrived |
 | Test | The pager prepares the next section in advance, and its animation would have run unseen |
 | Screenshot | On a phone held sideways the popup's button was cut off |
+| Emulator | Android delivers every match of the scan by itself. The receiver held each for a second and fell minutes behind, so a popup could have come long after the case was shut. Results are now dated by when the radio heard them |
 
-@@VERIFICATION@@
+### 4. Verification
+
+**No real AirPods and no real phone were involved.** What was new this time: the emulator's radio can be fed. A virtual Bluetooth
+controller, driven with standard HCI commands, broadcast the bytes AirPods 4 (ANC) are documented to send. They went through Android's
+own Bluetooth stack, its scan filter and the system's rules for background starts, and nothing inside the app was replaced.
+
+| Check on Android 15 (software emulation) | Result |
+| --- | --- |
+| Case opened, Auralis on screen | popup |
+| Case opened, Auralis in the background, registered as companion app | popup over the launcher, 5 s |
+| Same, not registered | notification with the levels, 5 s |
+| Same, the app's process killed before | Android starts it for the scan result; notification |
+| Case left open for 40 s after the popup was closed | nothing further |
+| Shut and opened again | popup again |
+| Closing by cross, by dragging, by itself | works |
+| Update without opening the app | the scan is active again |
+| Swiping and dragging between sections, scrolling | works |
+| Haptics in Android's vibration log | recorded per touch; none with the app's switch off; "ignored for settings" with Android's touch feedback off |
+
+Automated: @@TESTS@@
+
+Not covered: verification of the case by key in the emulator (tested on a PC only), and everything in [TODO.md](TODO.md).
 
 ## 29 December 2026: version 1.0.0
 

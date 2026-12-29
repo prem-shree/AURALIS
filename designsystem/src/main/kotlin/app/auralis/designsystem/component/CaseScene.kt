@@ -4,8 +4,6 @@
  */
 package app.auralis.designsystem.component
 
-import android.content.res.Resources
-import android.graphics.BitmapFactory
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -23,12 +21,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
@@ -66,7 +62,7 @@ fun CaseScene(
 ) {
     val resources = LocalResources.current
     val isStill = LocalReducedMotion.current
-    val closed = ImageBitmap.imageResource(LID_FRAMES.first())
+    val closed = picture(LID_FRAMES.first())
     var frames by remember { mutableStateOf(listOf(closed)) }
     // Most of the time the case is shut, so the other frames are only decoded when they are needed.
     val needsFrames = isOpen || isAboutToOpen
@@ -79,10 +75,10 @@ fun CaseScene(
         animationSpec = tween(if (isStill) 0 else 680, easing = LinearEasing),
         label = "lid",
     )
-    val front = ImageBitmap.imageResource(R.drawable.layer_front)
+    val front = picture(R.drawable.layer_front)
     val buds = listOf(
-        Bud(ImageBitmap.imageResource(R.drawable.layer_left), side = -1, spot = left, way = wayOut(left, isStill)),
-        Bud(ImageBitmap.imageResource(R.drawable.layer_right), side = 1, spot = right, way = wayOut(right, isStill)),
+        Bud(picture(R.drawable.layer_left), side = -1, spot = left, way = wayOut(left, isStill)),
+        Bud(picture(R.drawable.layer_right), side = 1, spot = right, way = wayOut(right, isStill)),
     )
     val background = AuralisTheme.colors.background
     val filter = if (presence >= 1f) null else ColorFilter.colorMatrix(blendInto(background, presence))
@@ -158,9 +154,6 @@ private fun DrawScope.lidEdge(lid: Float): Float {
     val middle = 2 * sin(elevation) + 7.5 * cos(elevation)
     return size.height / 2 - ((inPicture - middle) * size.height / SCENE_MM).toFloat()
 }
-
-private fun decode(resources: Resources, id: Int): ImageBitmap =
-    BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply { inScaled = false }).also { it.prepareToDraw() }.asImageBitmap()
 
 private val LID_FRAMES = intArrayOf(
     R.drawable.lid_00, R.drawable.lid_01, R.drawable.lid_02, R.drawable.lid_03, R.drawable.lid_04, R.drawable.lid_05,

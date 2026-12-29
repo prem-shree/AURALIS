@@ -435,7 +435,8 @@ class AccessoryEngine(
         val model = sighting.modelId?.let(AirPodsModel::ofBroadcastId)
         val expected = state.value.chosen?.caseModel
         // Levels may come from any plausible model, but a popup for somebody else's case would be a nuisance.
-        if (sighting.isVerified || expected == null || model == expected) {
+        val isPlausible = sighting.isVerified || expected == null || model == expected
+        if (isPlausible && model?.hasLid == true) {
             caseWatcher.onLid(sighting.lid, sighting.isVerified, sighting.rssi)?.let { _encounters.emit(it) }
             rememberLid()
         }
@@ -467,18 +468,16 @@ class AccessoryEngine(
         broadcasts.forEach { onBroadcast(it) }
     }
 
-    /** Address of the device whose connection started the app, or was reported to it last. */
-    private var waker: String? = null
-
-    /** Android reports a device that has just connected, before its audio is ready. */
-    fun onDeviceConnected(address: String) = act { waker = address }
+    /** Android reports a device that has just connected, and may have started the app for it. */
+    fun onDeviceConnected(address: String) = act {
+        restored.await()
+        if (address.equals(chosen.value?.address, ignoreCase = true)) caseWatcher.onWoken()
+    }
 
     private suspend fun followArrivals() {
         restored.await()
         state.map { it.isConnected }.distinctUntilChanged().collect { isConnected ->
-            val wasWoken = waker != null && waker.equals(chosen.value?.address, ignoreCase = true)
-            waker = null
-            caseWatcher.onConnection(isConnected, wasWoken)?.let { _encounters.emit(it) }
+            caseWatcher.onConnection(isConnected)?.let { _encounters.emit(it) }
         }
     }
 
@@ -491,7 +490,8 @@ class AccessoryEngine(
         combine(settings, state) { settings, current ->
             val isAway = (current.link as? LinkState.Idle)?.presence == Presence.AWAY
             val isWanted = settings.showsPopup && settings.hasFinishedSetup && current.chosen != null
-            if (isWanted && isAway) CaseWait(current.chosen.caseModel?.broadcastId) else null
+            val model = current.chosen?.caseModel
+            if (isWanted && isAway && model?.hasLid != false) CaseWait(model?.broadcastId) else null
         }.distinctUntilChanged().collectLatest { wait ->
             // The state passes through intermediate steps, and Android blocks apps that restart scans too often.
             delay(CASE_WAIT_SETTLE_MILLIS)

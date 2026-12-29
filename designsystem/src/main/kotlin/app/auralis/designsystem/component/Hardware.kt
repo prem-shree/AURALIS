@@ -11,8 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import app.auralis.designsystem.theme.AuralisTheme
 import app.auralis.designsystem.R
 
@@ -30,10 +30,11 @@ enum class Hardware(@DrawableRes val image: Int, val aspectRatio: Float) {
 fun HardwareImage(hardware: Hardware, description: String?, modifier: Modifier = Modifier, presence: Float = 1f) {
     val background = AuralisTheme.colors.background
     Image(
-        painter = painterResource(hardware.image),
+        bitmap = picture(hardware.image),
         contentDescription = description,
         modifier = modifier,
         contentScale = ContentScale.Fit,
+        filterQuality = FilterQuality.Medium,
         colorFilter = if (presence >= 1f) null else ColorFilter.colorMatrix(blendInto(background, presence)),
     )
 }

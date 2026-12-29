@@ -30,6 +30,9 @@ enum class AirPodsModel(val displayName: String, val broadcastId: Int, val model
     AIRPODS_MAX_USB_C("AirPods Max (USB-C)", 0x201F, setOf("A3184")),
     AIRPODS_MAX_2("AirPods Max 2", 0x202D, setOf("A3454"));
 
+    /** Headphones come in a sleeve. The bits that mean the lid of a case say nothing for them. */
+    val hasLid: Boolean get() = this != AIRPODS_MAX && this != AIRPODS_MAX_USB_C && this != AIRPODS_MAX_2
+
     companion object {
         fun ofModelNumber(modelNumber: String): AirPodsModel? = entries.firstOrNull { modelNumber in it.modelNumbers }
 

@@ -37,17 +37,20 @@ import app.auralis.device.automation.PressAction
 import app.auralis.device.link.Presence
 import app.auralis.device.session.LinkFailure
 import app.auralis.device.session.TransportException
+import app.auralis.popup.CasePopupActivity
 import app.auralis.protocol.ControlId
 import app.auralis.protocol.message.ConversationPhase
 import app.auralis.protocol.message.Placement
 import app.auralis.protocol.message.PressKind
 import app.auralis.protocol.message.Side
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /** Taps on the real activity, answered by a simulated accessory. */
 @RunWith(RobolectricTestRunner::class)
@@ -195,6 +198,37 @@ class MainFlowTest {
         advance()
         assertEquals(ThemeChoice.DARK, engine.settings.value.theme)
         compose.onNodeWithText("Dark").assertIsSelected()
+    }
+
+    @Test
+    fun `the popup is configured and tried out in the device section`() {
+        app.connectAccessory()
+        inDock("Device").performClick()
+        // Scrolls a little further, so that the bar does not cover what is tapped next.
+        compose.onNodeWithText("Wallpaper colours").performScrollTo()
+        switch("Also when your AirPods connect").assertIsOn().performClick()
+        advance()
+        assertFalse(engine.settings.value.showsPopupOnConnection)
+        assertTrue(engine.settings.value.showsPopup)
+        compose.onNodeWithText("Show it now").performClick()
+        assertEquals(CasePopupActivity::class.java.name, shadowOf(app).nextStartedActivity.component?.className)
+        switch("Show when the case is opened").assertIsOn().performClick()
+        advance()
+        assertFalse(engine.settings.value.showsPopup)
+        compose.onNodeWithText("Also when your AirPods connect").assertDoesNotExist()
+    }
+
+    @Test
+    fun `serial numbers appear only on request`() {
+        val airPods = app.connectAccessory()
+        val serial = engine.state.value.session?.information?.leftSerialNumber ?: error("the simulation should have one")
+        inDock("Device").performClick()
+        compose.onNodeWithText(serial).assertDoesNotExist()
+        compose.onNodeWithText("Serial numbers").performScrollTo().performClick()
+        compose.onNodeWithText(serial).assertExists()
+        compose.onNodeWithText("Serial numbers").performClick()
+        compose.onNodeWithText(serial).assertDoesNotExist()
+        assertTrue(airPods.isOpen)
     }
 
     @Test

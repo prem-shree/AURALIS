@@ -286,6 +286,16 @@ class AccessoryEngineTest {
     }
 
     @Test
+    fun `headphones have no lid that could be opened`() {
+        awaitCase()
+        app.moveLid(isOpen = true, modelId = AirPodsModel.AIRPODS_MAX_USB_C.broadcastId)
+        assertTrue(encounters.isEmpty())
+        stored { app.graph.accessories.learn("Test AirPods", "A3184", null) }
+        app.advance(4_000)
+        assertNull("and nothing to wait for", app.surroundings.caseWaits.last())
+    }
+
+    @Test
     fun `once the keys are known, only the user's own case counts`() {
         app.connectAccessory()
         app.advance(6_000)
@@ -319,6 +329,30 @@ class AccessoryEngineTest {
         app.advance(3_000)
         assertEquals(listOf(EncounterCause.CONNECTED), encounters.map { it.cause })
         assertNull(engine.opening.value)
+    }
+
+    private fun connectRightAfterTheStart(startedBy: String) {
+        app.graph.scope.launch { engine.encounters.toList(encounters) }
+        shadowOf(app.getSystemService<KeyguardManager>()).setKeyguardLocked(true)
+        engine.updateSettings { it.copy(hasFinishedSetup = true) }
+        engine.choose(TestApplication.ADDRESS, "Test AirPods")
+        app.advance(100)
+        engine.onDeviceConnected(startedBy)
+        app.advance(500)
+        app.surroundings.presence.value = Presence.HERE
+        app.advance(3_000)
+    }
+
+    @Test
+    fun `a connection that started the app is an arrival`() {
+        connectRightAfterTheStart(startedBy = TestApplication.ADDRESS.lowercase())
+        assertEquals(listOf(EncounterCause.CONNECTED), encounters.map { it.cause })
+    }
+
+    @Test
+    fun `an accessory that was connected before the app started is none`() {
+        connectRightAfterTheStart(startedBy = "66:77:88:99:AA:BB")
+        assertTrue("a watch connected, not the AirPods", encounters.isEmpty())
     }
 
     @Test

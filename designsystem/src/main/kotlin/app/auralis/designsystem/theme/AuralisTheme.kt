@@ -21,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.auralis.designsystem.component.LocalPictures
+import app.auralis.designsystem.component.Pictures
 import app.auralis.designsystem.haptic.ProvideHaptics
 
 private val LocalColors = staticCompositionLocalOf { AuralisColors.Dark }
@@ -77,6 +79,7 @@ fun AuralisTheme(
             LocalType provides type,
             LocalReducedMotion provides isMotionReduced,
             LocalContentColor provides colors.content,
+            LocalPictures provides remember { Pictures() },
         ) { ProvideHaptics(hasHaptics, content) }
     }
 }

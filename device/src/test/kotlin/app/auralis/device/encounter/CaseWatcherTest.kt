@@ -205,9 +205,19 @@ class CaseWatcherTest {
 
     @Test
     fun `unless the connection is what started the app`() {
+        // The order on a phone: Android's message, then storage has been read, then the audio profile is ready.
+        watcher.onWoken()
         watcher.onConnection(false)
         now += 200
-        assertNotNull(watcher.onConnection(true, wasWoken = true))
+        assertNotNull(watcher.onConnection(true))
+    }
+
+    @Test
+    fun `also when the message comes a little later`() {
+        watcher.onConnection(false)
+        watcher.onWoken()
+        now += 200
+        assertNotNull(watcher.onConnection(true))
     }
 
     // Model
