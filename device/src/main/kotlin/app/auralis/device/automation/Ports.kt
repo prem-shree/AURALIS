@@ -19,6 +19,9 @@ interface MediaControl {
 interface VolumeControl {
     val maximum: Int
     var level: Int
+
+    /** One step up (+1) or down (-1), shown on screen like a press on the volume key. */
+    fun step(direction: Int)
 }
 
 enum class CallState {

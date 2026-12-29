@@ -4,7 +4,9 @@ plugins {
 
 android {
     namespace = "app.auralis.bluetooth"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     ndkVersion = "30.0.14904198"
 
     defaultConfig {

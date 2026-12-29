@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_background">#0E1013</color>
+    <color name="window_background">#F1F3F4</color>
+    <color name="widget_background">#FFFFFF</color>
+    <color name="widget_hairline">#DCE0E3</color>
+    <color name="widget_raised">#ECEFF1</color>
+    <color name="widget_content">#111315</color>
+    <color name="widget_muted">#555C63</color>
+    <color name="widget_accent">#FFA938</color>
+    <color name="widget_on_accent">#1C1102</color>
+</resources>

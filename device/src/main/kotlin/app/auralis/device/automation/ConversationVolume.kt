@@ -10,6 +10,9 @@ import app.auralis.protocol.message.ConversationPhase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -39,7 +42,9 @@ class ConversationVolume(
     /** @property expected the level we set last, so that a manual change can be recognised */
     private class Lowered(val original: Int, var expected: Int)
 
-    private var isTalking = false
+    private val _isTalking = MutableStateFlow(false)
+    val isTalking: StateFlow<Boolean> = _isTalking.asStateFlow()
+
     private var pausedByUs = false
     private var lowered: Lowered? = null
 
@@ -54,14 +59,14 @@ class ConversationVolume(
             }
 
             // Belongs to a conversation we never saw the start of; nothing to undo.
-            ConversationPhase.WINDING_DOWN -> if (isTalking) arm(LOST_END_MILLIS)
+            ConversationPhase.WINDING_DOWN -> if (isTalking.value) arm(LOST_END_MILLIS)
             ConversationPhase.ENDED -> end("Conversation ended")
         }
     }
 
     private fun begin(rules: ConversationRules) {
-        if (isTalking) return
-        isTalking = true
+        if (isTalking.value) return
+        _isTalking.value = true
         when (rules.reaction) {
             ConversationReaction.LOWER_VOLUME -> {
                 // Still on the way back up from the previous conversation?
@@ -93,8 +98,8 @@ class ConversationVolume(
 
     private fun end(reason: String) {
         fuse?.cancel()
-        if (!isTalking) return
-        isTalking = false
+        if (!isTalking.value) return
+        _isTalking.value = false
         journal.record(JournalCategory.AUTOMATION, reason)
         if (pausedByUs) {
             pausedByUs = false
@@ -123,7 +128,7 @@ class ConversationVolume(
         ramp?.cancel()
         lowered?.let { if (volume.level == it.expected) volume.level = it.original }
         lowered = null
-        isTalking = false
+        _isTalking.value = false
         // Leaving playback paused is the safe side; the buds may be in their case by now.
         pausedByUs = false
     }

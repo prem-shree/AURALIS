@@ -192,6 +192,19 @@ class AacpSessionTest {
     }
 
     @Test
+    fun `settings that are never reported wait for a listening accessory`() = runTest {
+        val f = open()
+        f.airPods.place(Placement.IN_CASE, Placement.IN_CASE)
+        runCurrent()
+        f.session.request(Setting.ModeCycle, setOf(ListeningMode.OFF, ListeningMode.ADAPTIVE))
+        advanceTimeBy(5_000)
+        assertEquals(0, f.writesOf(ControlId.LISTENING_MODE_CYCLE).size)
+        f.airPods.place(Placement.IN_EAR, Placement.IN_CASE)
+        advanceTimeBy(100)
+        assertEquals(1, f.writesOf(ControlId.LISTENING_MODE_CYCLE).size)
+    }
+
+    @Test
     fun `a report naming a third mode is unusable rather than a refusal`() = runTest {
         val f = open { misreportedMode = 1 }
         f.session.request(Setting.Mode, ListeningMode.ADAPTIVE)

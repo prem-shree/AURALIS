@@ -37,6 +37,10 @@ internal class FakeVolume(override val maximum: Int = 25, start: Int = 20) : Vol
             history += value
         }
 
+    override fun step(direction: Int) {
+        level += direction
+    }
+
     /** The user presses a volume key. */
     fun adjustManually(value: Int) {
         level = value

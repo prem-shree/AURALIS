@@ -349,8 +349,12 @@ class AacpSession(
         }
     }
 
-    /** Without a bud in the ear there is no noise control to switch. */
-    private fun mustWaitForWear(setting: Setting<*>): Boolean = setting == Setting.Mode && state.value.wear?.isWorn == false
+    /**
+     * Without a bud in the ear there is no noise control to switch. Settings that are never
+     * reported wait too, because nobody would notice that the accessory had ignored them.
+     */
+    private fun mustWaitForWear(setting: Setting<*>): Boolean =
+        (setting == Setting.Mode || !setting.isReported) && state.value.wear?.isWorn == false
 
     private fun <T : Any> holdBack(setting: Setting<T>, value: T) {
         waiting[setting] = value
