@@ -4,6 +4,7 @@
  */
 package app.auralis.ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import app.auralis.TestApplication
 import app.auralis.data.AppSettings
 import app.auralis.data.ThemeChoice
@@ -82,6 +84,17 @@ class ScreenshotTest {
             open(section)
             shoot("tall-${section.lowercase()}")
         }
+    }
+
+    /** Halfway between two sections, with the finger still down. */
+    @Test
+    fun swiping() {
+        app.connectAccessory(isDark)
+        compose.onNodeWithTag("pager").performTouchInput {
+            down(Offset(width * 0.85f, height * 0.4f))
+            repeat(10) { moveBy(Offset(-width * 0.055f, 0f)) }
+        }
+        shoot("swiping")
     }
 
     @Test

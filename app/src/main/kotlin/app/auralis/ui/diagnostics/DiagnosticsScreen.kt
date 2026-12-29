@@ -158,7 +158,7 @@ private fun AdvicePanel(ui: UiState) {
         advice.forEachIndexed { index, item ->
             if (index > 0) RowDivider()
             Row(Modifier.padding(horizontal = Space.inset, vertical = Space.group), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("${index + 1}", style = AuralisTheme.type.bodyStrong, color = AuralisTheme.colors.accentText)
+                Text("${index + 1}", style = AuralisTheme.type.bodyStrong, color = AuralisTheme.colors.accentText, modifier = Modifier.widthIn(min = 12.dp))
                 Text(
                     if (item.argument == null) stringResource(item.text) else stringResource(item.text, item.argument),
                     style = AuralisTheme.type.body,
@@ -222,7 +222,7 @@ private fun CapabilityPanel(features: List<FeatureStatus>) {
 
 @Composable
 private fun LogHeader(selected: JournalCategory?, onSelect: (JournalCategory?) -> Unit, onReport: (ReportAction) -> Unit, onClear: () -> Unit) {
-    SectionTitle(stringResource(R.string.log_title), stringResource(R.string.log_text))
+    SectionTitle(stringResource(R.string.log_title), explanation = stringResource(R.string.log_text))
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AuralisButton(stringResource(R.string.log_share), { onReport(ReportAction.SHARE) }, icon = AuralisIcons.Share)

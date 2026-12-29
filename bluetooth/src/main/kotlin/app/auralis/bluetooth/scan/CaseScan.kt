@@ -12,6 +12,7 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Intent
 import android.os.Build
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.core.content.IntentCompat
 import app.auralis.bluetooth.BluetoothAccess
 import app.auralis.device.Clock
@@ -64,6 +65,7 @@ class CaseScan(private val bluetooth: BluetoothAccess, private val journal: Jour
          * Android 10 and 11 hand scan results to background apps only with permission to track the
          * location at all times. That would be out of proportion for this.
          */
+        @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
         val isSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
         private const val HEADER = 9

@@ -59,7 +59,7 @@ fun Panel(modifier: Modifier = Modifier, title: String? = null, text: String? = 
     val colors = AuralisTheme.colors
     val sheen = lerp(colors.surface, if (colors.isDark) colors.surfaceRaised else colors.background, 0.5f)
     Column(modifier.fillMaxWidth()) {
-        if (title != null) SectionTitle(title, text)
+        if (title != null) SectionTitle(title, explanation = text)
         Column(
             Modifier
                 .fillMaxWidth()
@@ -72,7 +72,7 @@ fun Panel(modifier: Modifier = Modifier, title: String? = null, text: String? = 
 }
 
 @Composable
-fun SectionTitle(text: String, explanation: String? = null, modifier: Modifier = Modifier) {
+fun SectionTitle(text: String, modifier: Modifier = Modifier, explanation: String? = null) {
     Column(
         modifier.padding(start = Space.inset, end = Space.inset, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(Space.line),

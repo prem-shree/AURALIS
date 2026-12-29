@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -244,11 +246,28 @@ private fun Card(
     val colors = AuralisTheme.colors
     val name = state.name ?: stringResource(R.string.your_airpods)
     BoxWithConstraints(modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(10.dp), contentAlignment = Alignment.BottomCenter) {
+        // A phone on its side has no height to spare, but room for two columns.
+        val isFlat = maxHeight < 480.dp && maxWidth >= 600.dp
         val isTight = maxHeight < 560.dp || LocalDensity.current.fontScale > 1.3f
         val sheen = lerp(colors.surface, if (colors.isDark) colors.surfaceRaised else colors.background, 0.6f)
+
+        @Composable
+        fun Details() {
+            BatteryColumns(state.battery, wear = state.wear, isLiveOnly = true, isRevealed = hasArrived)
+            AnimatedVisibility(!state.battery.hasCurrent) {
+                Text(
+                    stringResource(R.string.popup_no_battery),
+                    style = AuralisTheme.type.label,
+                    color = colors.contentMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = Space.group),
+                )
+            }
+            Footer(state, status, onConnect, onBluetoothSettings, onOpenApp)
+        }
         Box(
             Modifier
-                .widthIn(max = 440.dp)
+                .widthIn(max = if (isFlat) 680.dp else 440.dp)
                 .fillMaxWidth()
                 .heightIn(max = maxHeight)
                 .clip(SHAPE)
@@ -257,42 +276,43 @@ private fun Card(
                 .semantics { paneTitle = name }
                 .testTag("popup card"),
         ) {
-            Column(
-                Modifier.then(if (isTight) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 24.dp).padding(top = 22.dp, bottom = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    stringResource(occasion(cause, isVerified)),
-                    style = AuralisTheme.type.caption,
-                    color = colors.contentMuted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 40.dp),
-                )
-                Text(
-                    name,
-                    style = AuralisTheme.type.headline,
-                    color = colors.content,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 32.dp).padding(top = 4.dp, bottom = 8.dp).semantics { heading() },
-                )
-                StatusLine(stringResource(status.text), status.tone, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, status.isWorking)
-                Stage(state, status, isCaseOpen, hasArrived, if (isTight) 130 else 232)
-                BatteryColumns(state.battery, wear = state.wear, isLiveOnly = true, isRevealed = hasArrived)
-                AnimatedVisibility(!state.battery.hasCurrent) {
-                    Text(
-                        stringResource(R.string.popup_no_battery),
-                        style = AuralisTheme.type.label,
-                        color = colors.contentMuted,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = Space.group),
-                    )
+            val scroll = if (isTight) Modifier.verticalScroll(rememberScrollState()) else Modifier
+            if (isFlat) {
+                Row(scroll.padding(start = 12.dp, end = 24.dp, top = 20.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Stage(state, status, isCaseOpen, hasArrived, Modifier.weight(1f).height(190.dp))
+                    Column(Modifier.weight(1.1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Heading(name, status, cause, isVerified, Modifier.padding(bottom = 18.dp))
+                        Details()
+                    }
                 }
-                Footer(state, status, onConnect, onBluetoothSettings, onOpenApp)
+            } else {
+                Column(scroll.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Heading(name, status, cause, isVerified)
+                    Stage(state, status, isCaseOpen, hasArrived, Modifier.fillMaxWidth().height(if (isTight) 130.dp else 232.dp))
+                    Details()
+                }
             }
             IconAction(AuralisIcons.Close, stringResource(R.string.popup_close), onClose, Modifier.align(Alignment.TopEnd).padding(8.dp), tint = colors.contentMuted)
         }
+    }
+}
+
+@Composable
+private fun Heading(name: String, status: PopupStatus, cause: EncounterCause?, isVerified: Boolean, modifier: Modifier = Modifier) {
+    val colors = AuralisTheme.colors
+    // The sides stay clear of the button that closes the card.
+    Column(modifier.padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(occasion(cause, isVerified)), style = AuralisTheme.type.caption, color = colors.contentMuted, textAlign = TextAlign.Center)
+        Text(
+            name,
+            style = AuralisTheme.type.headline,
+            color = colors.content,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp).semantics { heading() },
+        )
+        StatusLine(stringResource(status.text), status.tone, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, status.isWorking)
     }
 }
 
@@ -305,7 +325,7 @@ private fun occasion(cause: EncounterCause?, isVerified: Boolean): Int = when {
 }
 
 @Composable
-private fun Stage(state: AccessoryState, status: PopupStatus, isCaseOpen: Boolean, hasArrived: Boolean, height: Int) {
+private fun Stage(state: AccessoryState, status: PopupStatus, isCaseOpen: Boolean, hasArrived: Boolean, modifier: Modifier) {
     val mode = state.mode.target
     val pattern = when {
         status.isWorking -> FieldPattern.Transparency
@@ -313,7 +333,7 @@ private fun Stage(state: AccessoryState, status: PopupStatus, isCaseOpen: Boolea
         else -> FieldPattern.Idle
     }
     val wear = state.wear
-    Field(pattern, Modifier.fillMaxWidth().height(height.dp).padding(vertical = 4.dp)) {
+    Field(pattern, modifier.padding(vertical = 4.dp)) {
         CaseScene(
             isOpen = isCaseOpen && hasArrived,
             left = wear?.left.spot,
@@ -322,7 +342,7 @@ private fun Stage(state: AccessoryState, status: PopupStatus, isCaseOpen: Boolea
                 stringResource(if (isCaseOpen) R.string.popup_lid_open else R.string.popup_case),
                 wear?.let { spokenPlacement(it) },
             ).joinToString(". "),
-            modifier = Modifier.height((height * 0.94f).dp),
+            modifier = Modifier.fillMaxHeight(0.96f),
             isAboutToOpen = isCaseOpen,
         )
     }

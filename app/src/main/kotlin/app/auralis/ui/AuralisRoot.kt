@@ -29,6 +29,7 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.rememberLifecycleOwner
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import app.auralis.R
@@ -214,7 +216,11 @@ private fun Tabs(ui: UiState, actions: Actions, navigator: Navigator) {
             flingBehavior = PagerDefaults.flingBehavior(pager, snapPositionalThreshold = 0.35f),
         ) { page ->
             val tab = TABS[page]
+            // The pager prepares the next page while the finger is still moving, and may keep it.
+            // Nothing on it should run before it can be seen.
+            val isInView by remember(pager, page) { derivedStateOf { pager.getOffsetDistanceInPages(page).absoluteValue < 1f } }
             CompositionLocalProvider(
+                LocalLifecycleOwner provides rememberLifecycleOwner(if (isInView) Lifecycle.State.RESUMED else Lifecycle.State.CREATED),
                 LocalViewConfiguration provides usual,
                 LocalReturnToTop provides remember(navigator, tab) { navigator.returnsToTop(tab) },
             ) {
